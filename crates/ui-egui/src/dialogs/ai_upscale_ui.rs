@@ -13,7 +13,7 @@
 
 use std::sync::{Arc, Mutex, PoisonError};
 
-use craft::ui::contract::{Bind, Entry, Outcome as _, Show as _};
+use craft::ui::contract::{Bind, Entry, Show as _};
 use craft::ui::dialog::{DialogId, DialogResult, DialogStack, StackDialog, dialog_id};
 use craft::ui::patterns::form_dialogs::FormDialog;
 use craft::ui::pickers::Select;
