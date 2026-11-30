@@ -107,8 +107,7 @@ fn appearance_defaults_and_legacy_theme_migrate() {
     assert_eq!(p.interface.appearance_mode, AppearanceMode::Dark);
     assert_eq!(p.interface.dark_theme, "rulz");
     assert_eq!(p.interface.light_theme, "rulz");
-    for (theme, mode, dark, light) in [("pro", AppearanceMode::Dark, "craft.pro", "rulz"), ("classic", AppearanceMode::Light, "rulz", "craft.classic")]
-    {
+    for (theme, mode, dark, light) in [("pro", AppearanceMode::Dark, "craft.pro", "rulz"), ("classic", AppearanceMode::Light, "rulz", "craft.classic")] {
         let mut s = crate::session();
         s.load_prefs_json(&json!({"interface": {"theme": theme}}).to_string()).unwrap();
         assert_eq!(s.prefs().interface.appearance_mode, mode);
