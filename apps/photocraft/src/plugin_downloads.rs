@@ -7,14 +7,14 @@
 use std::io::Read;
 use std::path::{Path, PathBuf};
 
-use craft_update::Stop;
-use craft_update::http::Transfer;
+use craft::update::Stop;
+use craft::update::http::Transfer;
 use photocraft_engine::plugin_store_cmds::{FetchFn, FetchResult, Request};
 
 /// Downloads into `dir` (created owner-only); `None` when there is no settings folder.
 pub fn service(dir: Option<PathBuf>) -> FetchFn {
     Box::new(move |request: Request| {
-        let dir = dir.clone().ok_or("PhotoCraft has no settings folder to download plug-ins into")?;
+        let dir = dir.clone().ok_or("RulZ Photocraft has no settings folder to download plug-ins into")?;
         let (tx, rx) = std::sync::mpsc::channel();
         std::thread::Builder::new()
             .name("plug-in download".into())
@@ -34,7 +34,7 @@ fn fetch(dir: &Path, request: &Request) -> FetchResult {
     if request.progress.cancelled() {
         return Err("cancelled".into());
     }
-    let http = craft_update::Http::new(&format!("PhotoCraft/{}", photocraft_engine::build_info::VERSION))?;
+    let http = craft::update::Http::new(&format!("PhotoCraft/{}", photocraft_engine::build_info::VERSION))?;
     // Named by checksum (64 hex digits, checked by the engine), so an interrupted download of the
     // same module resumes, and one module can't pick up another's partial file.
     if request.sha256.len() != 64 || !request.sha256.bytes().all(|b| b.is_ascii_hexdigit()) {

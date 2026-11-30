@@ -27,7 +27,7 @@ fn entry(id: &str, name: &str) -> Entry {
     }
 }
 
-fn app() -> (PhotocraftApp, Requests) {
+fn app() -> (Box<PhotocraftApp>, Requests) {
     let requests: Requests = Arc::default();
     let log = requests.clone();
     let fetch: photocraft_engine::plugin_store_cmds::FetchFn = Box::new(move |r: photocraft_engine::plugin_store_cmds::Request| {
@@ -40,18 +40,16 @@ fn app() -> (PhotocraftApp, Requests) {
     (app, requests)
 }
 
-fn harness(app: PhotocraftApp) -> Harness<'static, PhotocraftApp> {
-    let mut h = Harness::builder().with_size(vec2(900.0, 700.0)).build_ui_state(
-        |ui, app: &mut PhotocraftApp| {
+fn harness(app: Box<PhotocraftApp>) -> Harness<'static, Box<PhotocraftApp>> {
+    crate::theme::install_fonts(app.ctx());
+    crate::theme::apply(app.ctx(), &crate::theme::AppTheme::rulz_dark());
+    let mut h = Harness::builder().with_context(app.ctx().clone()).with_size(vec2(900.0, 700.0)).build_ui_state(
+        |ui, app: &mut Box<PhotocraftApp>| {
             let ctx = ui.ctx().clone();
-            if !ctx.fonts(|f| f.families().contains(&egui::FontFamily::Name("medium".into()))) {
-                return;
-            }
             show(app, &ctx);
         },
         app,
     );
-    PhotocraftApp::setup_context(&h.ctx, crate::theme::ThemeKind::ALL[0]);
     h.run_steps(4);
     h
 }
@@ -59,13 +57,13 @@ fn harness(app: PhotocraftApp) -> Harness<'static, PhotocraftApp> {
 #[test]
 fn the_plugins_menu_has_browse_and_manage_and_they_open_the_window() {
     let (mut app, _) = app();
-    let items = crate::menus::menu_items(&app);
+    let rows = crate::menus::items::menu_rows(&app);
     for id in ["plugins.browse", "plugins.manage"] {
-        let item = items.iter().find(|i| i.id == id).unwrap_or_else(|| panic!("{id} is in the menus"));
-        assert_eq!(item.path, ["Plugins"]);
-        assert!(item.enabled, "{id} works without a document");
+        let row = crate::menus::items::row(&rows, id).unwrap_or_else(|| panic!("{id} is in the menus"));
+        assert_eq!(row.path, ["Plugins"]);
+        assert!(crate::menus::allows(&app, &row.command), "{id} works without a document");
     }
-    let ctx = egui::Context::default();
+    let ctx = app.ctx().clone();
     crate::menus::invoke(&mut app, &ctx, "plugins.browse", json!({})).unwrap();
     assert!(app.ui.plugin_store.open && !app.ui.plugin_store.installed_only);
     crate::menus::invoke(&mut app, &ctx, "plugins.manage", json!({})).unwrap();
