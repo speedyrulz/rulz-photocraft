@@ -13,9 +13,10 @@
 
 use std::sync::{Arc, Mutex, PoisonError};
 
-use craft::ui::contract::Bind;
+use craft::ui::contract::{Bind, Entry, Outcome as _, Show as _};
 use craft::ui::dialog::{DialogId, DialogResult, DialogStack, StackDialog, dialog_id};
 use craft::ui::patterns::form_dialogs::FormDialog;
+use craft::ui::pickers::Select;
 use craft::ui::runtime::env::Label;
 use egui::{FontId, RichText};
 use photocraft_comfy::workflow::{self, Kind, Opt, Section, Size};
@@ -342,16 +343,13 @@ fn option_row(ui: &mut egui::Ui, f: &mut Map<String, Value>, o: &Opt) {
         match o.kind {
             Kind::Choice => {
                 let current = text(f, o.key);
-                let list = choices(f, o.key, &current);
-                let mut picked = current.clone();
-                egui::ComboBox::from_id_salt(("ai-upscale", o.key)).selected_text(current.as_str()).width(width).truncate().show_ui(ui, |ui| {
-                    for c in &list {
-                        ui.selectable_value(&mut picked, c.clone(), c.as_str());
+                let entries: Vec<Entry<String>> = choices(f, o.key, &current).into_iter().map(|c| Entry::new(c.clone(), label_of(&c))).collect();
+                ui.allocate_ui(egui::vec2(width, 22.0), |ui| {
+                    let out = Select::new(label_of(tl!(o.label)), Bind::given(current.clone()), &entries).show(ui);
+                    if let Some(picked) = out.value().filter(|p| **p != current).cloned() {
+                        f.insert(o.key.into(), json!(picked));
                     }
                 });
-                if picked != current {
-                    f.insert(o.key.into(), json!(picked));
-                }
             }
             Kind::Int { min, max } => {
                 tip(int_field(ui, f, o.key, min, max, if max > 1 << 24 { 180.0 } else { 84.0 }), o);
@@ -428,12 +426,13 @@ fn output_rows(ui: &mut egui::Ui, f: &mut Map<String, Value>) {
     section(ui, tl!("Output"));
     ui.horizontal(|ui| {
         label(ui, tl!("Size:"));
-        let mode = text(f, "sizeMode");
+        let mode = if text(f, "sizeMode") == "scale" { "scale".to_string() } else { "megapixels".to_string() };
+        let modes = [Entry::new("megapixels".to_string(), label_of(tl!("Megapixels"))), Entry::new("scale".to_string(), label_of(tl!("Multiple of source")))];
         let mut picked = mode.clone();
-        let shown = if mode == "scale" { tl!("Multiple of source") } else { tl!("Megapixels") };
-        egui::ComboBox::from_id_salt("ai-upscale-size-mode").selected_text(shown).width(150.0).show_ui(ui, |ui| {
-            ui.selectable_value(&mut picked, "megapixels".to_string(), tl!("Megapixels"));
-            ui.selectable_value(&mut picked, "scale".to_string(), tl!("Multiple of source"));
+        ui.allocate_ui(egui::vec2(150.0, 22.0), |ui| {
+            if let Some(value) = Select::new(label_of(tl!("Size")), Bind::given(mode.clone()), &modes).show(ui).value().cloned() {
+                picked = value;
+            }
         });
         if picked != mode {
             f.insert("sizeMode".into(), json!(picked));
