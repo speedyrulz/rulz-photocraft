@@ -80,13 +80,13 @@ pub const SHELL_COMMANDS: &[(&str, &str, &[&str], Option<&str>)] = &[
     ("window.nextDocument", "Next Document", &[], Some("Ctrl+Tab")),
     ("window.previousDocument", "Previous Document", &[], Some("Ctrl+Shift+Tab")),
     ("edit.search", "Search…", &["Edit"], Some("Cmd+F")),
-    ("help.github", "RulZ Photocraft on GitHub", &["Help"], None),
+    ("help.github", "PhotoCraft on GitHub", &["Help"], None),
     ("help.reportIssue", "Report an Issue…", &["Help"], None),
     ("help.checkForUpdates", "Check for Updates…", &["Help"], None),
     ("plugins.browse", "Browse Plugins…", &["Plugins"], None),
     ("plugins.manage", "Manage Plugins…", &["Plugins"], None),
     ("help.systemInfo", "System Info…", &["Help"], None),
-    ("help.about", "About RulZ Photocraft", &["Help"], None),
+    ("help.about", "About PhotoCraft", &["Help"], None),
 ];
 
 /// The tools, in toolbar order: shortcut id (`tools.select.<tool>`), Photoshop's name for it

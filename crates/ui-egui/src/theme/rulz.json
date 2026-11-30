@@ -1,0 +1,75 @@
+{
+  "schema": "craft-design-theme",
+  "schema_version": 1,
+  "id": "rulz",
+  "name": "RulZ",
+  "version": 1,
+  "variants": "both",
+  "contrast_intent": "standard",
+  "seeds": {
+    "accent": "#ed000d",
+    "neutral": "#141417",
+    "status": {
+      "bad": "#ff5a5f",
+      "good": "#85dc6a",
+      "info": "#ed000d",
+      "warn": "#fbbf24"
+    }
+  },
+  "shape": null,
+  "light": {
+    "accent.soft": "#fde6e7",
+    "accent.solid": "#ed000d",
+    "accent.text": "#c8000b",
+    "caption.close_hover": "#ed000d",
+    "caption.close_text": "#ffffff",
+    "line.border": "#d9d9de",
+    "line.control_edge": "#c4c4cb",
+    "line.divider": "#d9d9de",
+    "line.knob_edge": "#2a2a30",
+    "seeds": {
+      "neutral": "#f5f5f7",
+      "status": {
+        "bad": "#b4000a",
+        "good": "#4e712e",
+        "warn": "#8a5300"
+      }
+    },
+    "state.hover": "#e2e2e7",
+    "state.pressed": "#d9d9de",
+    "state.selected": "#fde6e7",
+    "surface.background": "#ebebef",
+    "surface.canvas": "#ececef",
+    "surface.panel": "#f5f5f7",
+    "surface.sunken": "#ffffff",
+    "text.faint": "#5f6068",
+    "text.muted": "#2a2a30",
+    "text.normal": "#111114",
+    "text.on_accent": "#ffffff"
+  },
+  "dark": {
+    "accent.soft": "#3a0c10",
+    "accent.solid": "#ed000d",
+    "accent.text": "#ff6b72",
+    "caption.close_hover": "#ed000d",
+    "caption.close_text": "#ffffff",
+    "line.border": "#232328",
+    "line.control_edge": "#34343b",
+    "line.divider": "#232328",
+    "line.grip": "#4a4a52",
+    "line.knob_edge": "#0c0c0e",
+    "state.hover": "#1c1c21",
+    "state.pressed": "#34343b",
+    "state.selected": "#3a0c10",
+    "status.bad.fg": "#ff5a5f",
+    "status.warn.fg": "#fbbf24",
+    "surface.background": "#0c0c0e",
+    "surface.canvas": "#050505",
+    "surface.panel": "#141417",
+    "surface.sunken": "#18181c",
+    "text.faint": "#a3a3ab",
+    "text.muted": "#d4d4d8",
+    "text.normal": "#f2f2f3",
+    "text.on_accent": "#ffffff"
+  }
+}

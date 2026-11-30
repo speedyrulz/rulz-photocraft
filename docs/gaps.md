@@ -247,6 +247,11 @@ what an agent can't finish alone.
 - **Missing:** hosting Photoshop .8BF filters (#2647), UXP panels, CEP. PhotoCraft has its own
   sandboxed WebAssembly plug-in ABI v1 (`docs/plugins.md`), but ABI v2 (panels, progress, other
   layers) is missing (AUTO-219-6).
+- **Progress (2026-10-26, RulZ fork):** Plugins › Browse Plugins… and Manage Plugins…: a
+  bundled catalog of 50 community ABI v1 filters from six GitHub projects, pinned by URL, size and
+  SHA-256, downloaded in the background, installed and kept between runs (`plugin.store.*`). The
+  web build has no download transport yet; the catalog is copied from
+  speedyrulz/photocraft-plugin-directory by hand, not fetched.
 - **Estimate:** 250–450 h. **Human:** .8BF needs native code under the isolated-`unsafe` rule.
 
 ## UI / UX gaps

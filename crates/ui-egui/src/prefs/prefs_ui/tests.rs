@@ -227,8 +227,8 @@ fn rendering_mode_display_respects_explicit_mode_and_legacy_disable() {
 #[test]
 fn appearance_resolves_both_saved_themes_and_follows_system() {
     let mut interface = prefs::Interface { appearance_mode: AppearanceMode::Auto, ..prefs::Interface::default() };
-    assert_eq!(selected_theme(&interface, Some(egui::Theme::Dark)), shown(AppTheme::pro_medium()));
-    assert_eq!(selected_theme(&interface, Some(egui::Theme::Light)), shown(AppTheme::pro_light()));
+    assert_eq!(selected_theme(&interface, Some(egui::Theme::Dark)), shown(AppTheme::rulz_dark()));
+    assert_eq!(selected_theme(&interface, Some(egui::Theme::Light)), shown(AppTheme::rulz_light()));
     interface.dark_theme = "craft.studio".into();
     interface.light_theme = "craft.classic".into();
     assert_eq!(selected_theme(&interface, Some(egui::Theme::Dark)), shown(AppTheme::studio()));
@@ -274,7 +274,7 @@ fn auto_uses_native_system_theme_when_egui_does_not_report_one() {
     // The reader reports light; no `Event::SystemTheme` reaches egui (X11, and Wayland without the settings portal).
     craft::ui::testing::style::report_os_theme(&ctx, false);
     tick(&mut app, &ctx);
-    assert_eq!(app.ui.theme, AppTheme::pro_light());
+    assert_eq!(app.ui.theme, AppTheme::rulz_light());
 }
 
 #[test]
@@ -298,7 +298,8 @@ fn darken_and_lighten_interface_step_through_photoshops_brightnesses_and_stop_at
     let mut app = PhotocraftApp::new(photocraft_engine::Session::new(), crate::Services::default());
     let ctx = app.ctx().clone();
     sync_appearance(&mut app, &ctx);
-    assert_eq!(app.ui.theme, AppTheme::pro_medium(), "Photoshop's default brightness");
+    // RulZ Dark, this fork's default, steps as Photoshop's default brightness does.
+    assert_eq!(app.ui.theme, AppTheme::rulz_dark(), "RulZ Photocraft's default theme");
     let press = |app: &mut PhotocraftApp, id: &str| crate::menus::invoke(app, &ctx, id, json!({})).unwrap();
     for expected in [AppTheme::pro_light_gray(), AppTheme::pro_light(), AppTheme::pro_light()] {
         press(&mut app, "view.lightenInterface");

@@ -103,12 +103,11 @@ fn home_recent_files_preference_defaults_on_persists_and_resets() {
 #[test]
 fn appearance_defaults_and_legacy_theme_migrate() {
     let p = Preferences::default();
-    // New users keep Photoshop's default; following the system is opt-in.
+    // New users open in RulZ (this fork's default); following the system is opt-in.
     assert_eq!(p.interface.appearance_mode, AppearanceMode::Dark);
-    assert_eq!(p.interface.dark_theme, "craft.artcraft");
-    assert_eq!(p.interface.light_theme, "craft.pro");
-    for (theme, mode, dark, light) in
-        [("pro", AppearanceMode::Dark, "craft.pro", "craft.pro"), ("classic", AppearanceMode::Light, "craft.artcraft", "craft.classic")]
+    assert_eq!(p.interface.dark_theme, "rulz");
+    assert_eq!(p.interface.light_theme, "rulz");
+    for (theme, mode, dark, light) in [("pro", AppearanceMode::Dark, "craft.pro", "rulz"), ("classic", AppearanceMode::Light, "rulz", "craft.classic")]
     {
         let mut s = crate::session();
         s.load_prefs_json(&json!({"interface": {"theme": theme}}).to_string()).unwrap();
@@ -1248,4 +1247,26 @@ fn a_saved_control_port_turns_the_agent_connection_on() {
     assert!(!load(r#"{"integrations":{"controlPort":70000}}"#).connect_agents, "not a usable port");
     assert!(!load(r#"{"integrations":{"controlPort":7878,"connectAgents":false}}"#).connect_agents, "an explicit choice wins");
     assert!(!load("{}").connect_agents, "off by default");
+}
+
+/// A RulZ Photocraft install's preferences from before theme ids keep RulZ: the fork's
+/// `rulzDark`/`rulzLight` names, in the slots or as the single theme, read as the `rulz` id.
+#[test]
+fn the_fork_s_saved_rulz_themes_read_as_the_rulz_id() {
+    let fork_era = [
+        json!({"interface": {"theme": "rulzDark", "appearanceMode": "dark", "darkTheme": "rulzDark", "lightTheme": "rulzLight"}}),
+        json!({"interface": {"theme": "rulzDark", "darkTheme": "rulzDark", "lightTheme": "rulzLight"}}),
+        json!({"interface": {"darkTheme": "rulzDark", "lightTheme": "rulzLight"}}),
+    ];
+    for saved in fork_era {
+        let mut s = crate::session();
+        s.load_prefs_json(&saved.to_string()).unwrap();
+        assert_eq!((s.prefs().interface.dark_theme.as_str(), s.prefs().interface.light_theme.as_str()), ("rulz", "rulz"), "{saved}");
+        assert_eq!(s.prefs().interface.appearance_mode, AppearanceMode::Dark, "{saved}");
+    }
+    let mut s = crate::session();
+    s.load_prefs_json(&json!({"interface": {"theme": "rulzLight"}}).to_string()).unwrap();
+    assert_eq!((s.prefs().interface.light_theme.as_str(), s.prefs().interface.appearance_mode), ("rulz", AppearanceMode::Light));
+    // A new install opens in RulZ Dark.
+    assert_eq!((Interface::default().dark_theme.as_str(), Interface::default().appearance_mode), ("rulz", AppearanceMode::Dark));
 }

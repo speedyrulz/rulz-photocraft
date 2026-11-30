@@ -1016,3 +1016,9 @@ actions.delete
 actions.toggle
 actions.rename
 actions.setColor
+plugin.store.list
+plugin.store.install
+plugin.store.uninstall
+plugin.store.cancel
+ai.upscale
+ai.comfyInfo

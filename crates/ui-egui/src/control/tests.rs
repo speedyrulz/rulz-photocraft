@@ -997,7 +997,7 @@ fn an_unknown_slot_theme_shows_the_mode_default_without_resolving_each_frame() {
             break;
         }
     }
-    assert_eq!(app.ui.theme, crate::theme::AppTheme::pro_medium(), "the dark mode's default");
+    assert_eq!(app.ui.theme, crate::theme::AppTheme::rulz_dark(), "the dark mode's default");
     let resolves = app.framework.theme_resolves.load(Ordering::Relaxed);
     assert!(!frame(&mut app));
     assert_eq!(app.framework.theme_resolves.load(Ordering::Relaxed), resolves, "a settled frame resolves nothing");

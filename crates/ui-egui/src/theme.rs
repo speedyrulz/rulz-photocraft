@@ -200,9 +200,29 @@ impl Default for AppTheme {
 impl From<Palette> for AppTheme {
     fn from(palette: Palette) -> Self {
         let (id, _) = palette.theme();
-        AppTheme { id: ThemeId::parse(id).unwrap_or_else(|_| ThemeId::suite_default()), tokens: Tokens::for_palette(palette), library: None }
+        // RulZ is no suite built-in, so the runtime gets its definition too: the surfaces the
+        // framework draws (menus, hosted dialogs, Home) take its colours rather than the default's.
+        let library = if matches!(palette, Palette::RulzDark | Palette::RulzLight) { rulz_def() } else { None };
+        AppTheme { id: ThemeId::parse(id).unwrap_or_else(|_| ThemeId::suite_default()), tokens: Tokens::for_palette(palette), library }
     }
 }
+
+/// The RulZ theme as a suite theme file (`theme/rulz.json`): the colours of [`Palette::RulzDark`]
+/// and [`Palette::RulzLight`] in the tokens the framework resolves. `None`, logged, if it doesn't
+/// parse, which a test rules out; the app's own panels still show the palette.
+fn rulz_def() -> Option<Arc<ThemeDef>> {
+    static DEF: std::sync::LazyLock<Option<Arc<ThemeDef>>> = std::sync::LazyLock::new(|| match craft::theme::format::parse(RULZ_JSON) {
+        Ok(file) => Some(Arc::new(file.theme)),
+        Err(errors) => {
+            log::error!("the RulZ theme file is invalid: {errors:?}");
+            None
+        }
+    });
+    DEF.clone()
+}
+
+/// The RulZ theme file.
+const RULZ_JSON: &[u8] = include_bytes!("theme/rulz.json");
 
 macro_rules! palette_themes {
     ($($name:ident => $variant:ident),+ $(,)?) => {
@@ -1601,5 +1621,22 @@ pub mod live {
             _ => return false,
         }
         true
+    }
+}
+
+#[cfg(test)]
+mod rulz_tests {
+    use super::*;
+
+    #[test]
+    fn the_rulz_theme_file_parses_and_names_the_palettes_id() {
+        let def = rulz_def().expect("theme/rulz.json parses");
+        assert_eq!(def.id.as_str(), RULZ);
+        for theme in [AppTheme::rulz_dark(), AppTheme::rulz_light()] {
+            assert!(theme.library().is_some_and(|d| d.id == def.id), "the runtime gets RulZ, not the suite default");
+            assert!(theme.is_pro());
+        }
+        assert!(AppTheme::rulz_dark().is_dark() && !AppTheme::rulz_light().is_dark());
+        assert!(AppTheme::pro_medium().library().is_none(), "suite built-ins stay ids");
     }
 }

@@ -90,7 +90,7 @@ fn about_info_for(identity: crate::os_window::LaunchIdentity, version: String, c
     // Opens only after a user click. No diagnostics, paths or documents are sent automatically.
     let links = vec![AboutLink::new(tl!("GitHub"), crate::links::GITHUB), AboutLink::new(tl!("Report a problem"), crate::links::ISSUES)];
     let version = if nightly { nightly_about_version(&version, commit) } else { version };
-    AboutInfo::new(crate::os_window::name_for(identity), tl!("RulZ Photocraft — an open-source, native image editor written in Rust."), version)
+    AboutInfo::new(crate::os_window::name_for(identity), tl!("PhotoCraft — an open-source, native image editor written in Rust."), version)
         .links(links)
         .built_with("egui · wgpu · photocraft-engine")
 }
