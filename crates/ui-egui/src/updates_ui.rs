@@ -52,13 +52,27 @@ pub(crate) fn check(_app: &mut PhotocraftApp, _ctx: &egui::Context, _params: Val
     Err("Update checks are not available here".into())
 }
 
-/// Once per pass: the check at start when the preference is on (the `Updater` runs it once per
-/// launch), else only the read of the last update's outcome (also once, inside the `Updater`).
+/// Whether this is a packaged release (`packaging/*/package.*` sets `PHOTOCRAFT_BUILD_CHANNEL`).
+/// Only a release checks at start. This fork's release workflow sets each release's version
+/// without committing it, so a build from source (`cargo run`, every test) is always behind the
+/// newest release and would open the update prompt at every launch, which blocks commands while
+/// it is open. Help › Check for Updates still checks in any build.
+#[cfg(not(target_arch = "wasm32"))]
+const RELEASE_BUILD: bool = option_env!("PHOTOCRAFT_BUILD_CHANNEL").is_some();
+
+/// Once per pass: the check at start when the preference is on in a release build (the `Updater`
+/// runs it once per launch), else only the read of the last update's outcome (also once, inside
+/// the `Updater`).
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn tick(app: &mut PhotocraftApp) {
+    tick_as(app, RELEASE_BUILD);
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn tick_as(app: &mut PhotocraftApp, release: bool) {
     use craft::update::updater::Status;
     let Some(updater) = app.updates_rt.updater.as_mut() else { return };
-    if app.session.prefs().general.automatically_check_updates {
+    if release && app.session.prefs().general.automatically_check_updates {
         updater.check_at_start();
     } else {
         updater.read_last_update();
@@ -212,6 +226,28 @@ mod tests {
         assert!(app.ui.updates_open);
         assert_ne!(*app.updates_rt.updater.as_ref().unwrap().status(), craft::update::updater::Status::Idle);
         assert!(checks.recv_timeout(Duration::from_secs(5)).is_ok(), "the manual check ran");
+    }
+
+    /// A build from source is behind this fork's newest release by design, so only a release
+    /// checks at start: otherwise every dev launch and test would open the update prompt.
+    #[test]
+    #[cfg(not(target_arch = "wasm32"))]
+    fn only_a_release_build_checks_at_start() {
+        let checks = |release: bool| {
+            let (started, checks) = mpsc::channel();
+            let started = Mutex::new(started);
+            let source: craft::update::updater::CheckSource = Arc::new(move || {
+                let _ = started.lock().unwrap().send(());
+                Err("offline".into())
+            });
+            let mut app = app();
+            app.updates_rt.updater = Some(craft::update::updater::Updater::new(&crate::UPDATE_APP, photocraft_engine::build_info::VERSION).with_source(source));
+            app.session.edit_prefs(|p| p.general.automatically_check_updates = true);
+            tick_as(&mut app, release);
+            checks.recv_timeout(Duration::from_secs(5)).is_ok()
+        };
+        assert!(!checks(false), "a build from source doesn't check at start");
+        assert!(checks(true), "a release does");
     }
 
     #[test]
