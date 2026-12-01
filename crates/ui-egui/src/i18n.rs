@@ -454,6 +454,54 @@ pub fn tr_ctx<'a>(lang: Lang, context: &str, s: &'a str) -> &'a str {
 /// The product name upstream's strings and translations use, and this fork's.
 const UPSTREAM_NAME: &str = "PhotoCraft";
 const FORK_NAME: &str = "RulZ Photocraft";
+/// Tamil writes the upstream name in Tamil script (போட்டோகிராப்ட்) and inflects it: this is the
+/// stem every form shares, before its final vowel sign or virama.
+const TAMIL_STEM: &str = "போட்டோகிராப்ட";
+
+/// `text` with each Tamil spelling of the upstream name made [`FORK_NAME`]. A case ending stays,
+/// joined by a hyphen with its vowel written in full, as the Tamil catalog writes Latin names
+/// (`Wayland-இல்`): போட்டோகிராப்டை becomes `RulZ Photocraft-ஐ`.
+fn rebrand_tamil(text: &str) -> String {
+    /// A Tamil vowel sign and the independent vowel it stands for after a hyphen.
+    fn vowel(sign: char) -> Option<char> {
+        Some(match sign {
+            '\u{0BBE}' => 'ஆ',
+            '\u{0BBF}' => 'இ',
+            '\u{0BC0}' => 'ஈ',
+            '\u{0BC1}' => 'உ',
+            '\u{0BC2}' => 'ஊ',
+            '\u{0BC6}' => 'எ',
+            '\u{0BC7}' => 'ஏ',
+            '\u{0BC8}' => 'ஐ',
+            '\u{0BCA}' => 'ஒ',
+            '\u{0BCB}' => 'ஓ',
+            '\u{0BCC}' => 'ஔ',
+            _ => return None,
+        })
+    }
+    let mut out = String::with_capacity(text.len());
+    let mut rest = text;
+    while let Some(at) = rest.find(TAMIL_STEM) {
+        out.push_str(&rest[..at]);
+        out.push_str(FORK_NAME);
+        rest = &rest[at + TAMIL_STEM.len()..];
+        let mut chars = rest.chars();
+        match chars.next() {
+            // The virama: the name on its own.
+            Some('\u{0BCD}') => rest = chars.as_str(),
+            Some(sign) => {
+                if let Some(v) = vowel(sign) {
+                    out.push('-');
+                    out.push(v);
+                    rest = chars.as_str();
+                }
+            }
+            None => {}
+        }
+    }
+    out.push_str(rest);
+    out
+}
 
 /// How many branded strings [`brand`] keeps; past it, text shows as translated.
 const BRAND_CACHE_CAP: usize = 4096;
@@ -469,7 +517,7 @@ pub(crate) fn branded(text: &str) -> &str {
 fn brand(text: &str) -> &str {
     use std::collections::HashMap;
     use std::sync::{Mutex, OnceLock, PoisonError};
-    if !text.contains(UPSTREAM_NAME) {
+    if !text.contains(UPSTREAM_NAME) && !text.contains(TAMIL_STEM) {
         return text;
     }
     static CACHE: OnceLock<Mutex<HashMap<String, &'static str>>> = OnceLock::new();
@@ -480,7 +528,7 @@ fn brand(text: &str) -> &str {
     if cache.len() >= BRAND_CACHE_CAP {
         return text;
     }
-    let branded: &'static str = Box::leak(text.replace(UPSTREAM_NAME, FORK_NAME).into_boxed_str());
+    let branded: &'static str = Box::leak(rebrand_tamil(&text.replace(UPSTREAM_NAME, FORK_NAME)).into_boxed_str());
     cache.insert(text.to_owned(), branded);
     branded
 }
@@ -569,5 +617,22 @@ mod brand_tests {
         assert_eq!(brand("Image Size…"), "Image Size…");
         assert_eq!(brand("photocraft-cli"), "photocraft-cli", "machine names keep theirs");
         assert!(std::ptr::eq(brand("About PhotoCraft"), brand("About PhotoCraft")), "made once");
+    }
+
+    #[test]
+    fn the_tamil_spelling_is_this_fork_s_name_with_its_case_ending_kept() {
+        assert_eq!(brand("போட்டோகிராப்ட் பற்றி"), "RulZ Photocraft பற்றி");
+        assert_eq!(brand("போட்டோகிராப்ட்"), "RulZ Photocraft");
+        assert_eq!(brand("அமைப்புகள் போட்டோகிராப்டில் இல்லை."), "அமைப்புகள் RulZ Photocraft-இல் இல்லை.");
+        assert_eq!(brand("போட்டோகிராப்டிலிருந்து வெளியேறு"), "RulZ Photocraft-இலிருந்து வெளியேறு");
+        assert_eq!(brand("போட்டோகிராப்டை XWayland-இல் இயக்கவும்"), "RulZ Photocraft-ஐ XWayland-இல் இயக்கவும்");
+        assert_eq!(brand("போட்டோகிராப்டால்"), "RulZ Photocraft-ஆல்");
+    }
+
+    #[test]
+    fn the_tamil_interface_shows_this_fork_s_name() {
+        let Some(ta) = super::Lang::from_code("ta") else { return };
+        let about = super::tr(ta, "About PhotoCraft");
+        assert!(about.contains(super::FORK_NAME) && !about.contains(super::TAMIL_STEM), "{about}");
     }
 }
