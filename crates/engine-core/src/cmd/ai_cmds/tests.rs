@@ -8,12 +8,14 @@ use serde_json::json;
 use crate::{EngineError, Session};
 
 fn session() -> Session {
+    crate::install().unwrap();
     let mut s = Session::new();
     s.execute("file.new", json!({"width": 64, "height": 48})).unwrap();
     s
 }
 
 fn png(width: u32, height: u32) -> Vec<u8> {
+    crate::install().unwrap();
     let mut s = Session::new();
     s.execute("file.new", json!({"width": width, "height": height})).unwrap();
     photocraft_io::export_srgb_png(&s.active().unwrap().doc).unwrap()
@@ -130,6 +132,7 @@ fn a_cancelled_job_opens_nothing() {
 
 #[test]
 fn what_is_sent_is_an_8_bit_srgb_image_with_no_transparency() {
+    crate::install().unwrap();
     let mut s = Session::new();
     s.execute("file.new", json!({"width": 8, "height": 8, "depth": 16, "background": "transparent"})).unwrap();
     let doc = s.active().unwrap().doc.clone();
@@ -177,6 +180,7 @@ fn bad_params_fail_before_anything_is_sent() {
 
 #[test]
 fn it_needs_a_document() {
+    crate::install().unwrap();
     let mut s = Session::new();
     assert!(s.execute(super::UPSCALE, json!({"url": "http://127.0.0.1:9"})).is_err());
 }

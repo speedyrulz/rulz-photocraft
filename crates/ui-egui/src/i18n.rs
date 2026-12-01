@@ -458,6 +458,11 @@ const FORK_NAME: &str = "RulZ Photocraft";
 /// How many branded strings [`brand`] keeps; past it, text shows as translated.
 const BRAND_CACHE_CAP: usize = 4096;
 
+/// `text` as this fork shows it in English: [`brand`] for callers outside this module.
+pub(crate) fn branded(text: &str) -> &str {
+    brand(text)
+}
+
 /// `text` with the product name this fork shows: every translated or English UI string says
 /// RulZ Photocraft, without a fork copy of each catalog. Branded strings are made once and kept
 /// for the process, as the catalogs are; text without the name is returned as it is.

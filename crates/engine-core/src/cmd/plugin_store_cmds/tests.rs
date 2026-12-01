@@ -40,6 +40,7 @@ type Served = Arc<Mutex<Vec<(String, mpsc::Sender<FetchResult>, Arc<Progress>)>>
 
 /// A session whose catalog is `entries` and whose transport records requests for the test to answer.
 fn session(entries: Vec<Entry>) -> (Session, Served) {
+    crate::install().unwrap();
     let mut s = Session::new();
     s.plugin_store.catalog = entries;
     let served: Served = Arc::default();
@@ -314,6 +315,7 @@ fn bad_params_and_a_missing_transport_are_errors() {
     ] {
         assert!(s.execute(cmd, p.clone()).is_err(), "{cmd} {p}");
     }
+    crate::install().unwrap();
     let mut bare = Session::new();
     bare.plugin_store.catalog = s.plugin_store.catalog.clone();
     assert_eq!(bare.execute("plugin.store.list", json!({})).unwrap()["available"], false);

@@ -390,9 +390,11 @@ fn translate_titles(bar: &mut MenuBar, lang: crate::i18n::Lang) {
     /// `title` as shown in `lang`, and its English name when the two differ.
     fn translate(title: &mut String, english: &mut Option<String>, lang: crate::i18n::Lang) {
         let shown = crate::i18n::tr(lang, title).to_string();
-        if shown != *title {
-            *english = Some(std::mem::replace(title, shown));
+        let en = crate::i18n::branded(title).to_owned();
+        if shown != en {
+            *english = Some(en);
         }
+        *title = shown;
     }
     fn level(nodes: &mut [Node], lang: crate::i18n::Lang) {
         for node in nodes {
@@ -437,9 +439,12 @@ fn build(app: &PhotocraftApp) -> Built {
             continue;
         }
         let shown = translated_menu_label(lang, &row.command.id, &row.label);
-        if shown != row.label {
-            row.english = Some(std::mem::replace(&mut row.label, shown));
+        // The English name is branded as the shown label is, so a search in English finds what is shown in English.
+        let english = crate::i18n::branded(&row.label).to_owned();
+        if shown != english {
+            row.english = Some(english);
         }
+        row.label = shown;
         if let Some(tip) = row.tooltip.take() {
             row.tooltip = Some(crate::i18n::tr(lang, &tip).to_string());
         }
