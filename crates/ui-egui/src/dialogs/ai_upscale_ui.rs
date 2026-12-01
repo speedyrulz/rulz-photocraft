@@ -1,10 +1,11 @@
 //! AI › AI Upscale…: a form over the engine's `ai.upscale`, which sends the image through the
-//! bundled ComfyUI workflow.
+//! bundled ComfyUI workflow, hosted on the framework's dialog host.
 //!
 //! What most runs change is in front: where ComfyUI is, the output size, the seed and the models.
 //! Everything else the workflow offers ([`workflow::OPTIONS`]) waits under Advanced, in groups, so
 //! the table of options decides what's here. Fields are the command's parameters, so automation
-//! can read and set them; `__status`, `__choices` and `__missing` hold what the server said.
+//! can read and set them (`ui.dialog.set`); `__status`, `__choices` and `__missing` hold what the
+//! server said.
 //!
 //! Opening the dialog asks the server what it has, on a worker so a server that doesn't answer
 //! can't hold up a frame. The lists fill in when it answers, and without an answer the dialog still
@@ -12,24 +13,75 @@
 
 use std::sync::{Arc, Mutex, PoisonError};
 
-use egui::{FontId, Sense, pos2, vec2};
+use craft::ui::contract::{Bind, Entry, Show as _};
+use craft::ui::dialog::{DialogId, DialogResult, DialogStack, StackDialog, dialog_id};
+use craft::ui::patterns::form_dialogs::FormDialog;
+use craft::ui::pickers::Select;
+use craft::ui::runtime::env::Label;
+use egui::{FontId, RichText};
 use photocraft_comfy::workflow::{self, Kind, Opt, Section, Size};
 use photocraft_engine::ai_cmds::UPSCALE as COMMAND;
 use serde_json::{Map, Value, json};
 
 use crate::PhotocraftApp;
-use crate::state::DialogKind;
 use crate::theme::Tokens;
 
-const MARK: &str = "__aiUpscale";
 const URL: &str = "url";
 const RANDOMIZE: &str = "randomizeSeed";
 const LABEL_W: f32 = 118.0;
 const FIELD_W: f32 = 400.0;
 const ADVANCED_H: f32 = 300.0;
 
-pub fn owns(f: &Map<String, Value>) -> bool {
-    f.contains_key(MARK)
+fn label_of(text: &str) -> Label {
+    Label::from(text.to_string())
+}
+
+/// The AI Upscale dialog: the command's parameters and what the server said, in one map.
+pub struct AiUpscaleDialog {
+    fields: Map<String, Value>,
+}
+
+impl StackDialog for AiUpscaleDialog {
+    type Result = Map<String, Value>;
+
+    fn id(&self) -> DialogId {
+        dialog_id("rulz.aiUpscale")
+    }
+
+    fn key(&self) -> Option<&str> {
+        Some(COMMAND)
+    }
+
+    fn show(&mut self, ui: &mut egui::Ui, _stack: &DialogStack) -> Option<DialogResult<Map<String, Value>>> {
+        let shown = FormDialog::new(label_of(tl!("AI Upscale")), Bind::bound(&mut self.fields)).ok_label(label_of(tl!("Upscale"))).show(ui, |ui, _form, f| {
+            body(ui, f);
+            true
+        });
+        match (shown.accepted, shown.closed) {
+            (Some(fields), _) => Some(DialogResult::Ok(fields)),
+            (None, Some(_)) => Some(DialogResult::Cancel),
+            (None, None) => None,
+        }
+    }
+
+    fn confirm(&mut self, _ctx: &egui::Context) -> Option<Map<String, Value>> {
+        Some(self.fields.clone())
+    }
+
+    fn json_fields(&self) -> Option<Value> {
+        let mut f = self.fields.clone();
+        f.insert("__command".into(), json!(COMMAND));
+        Some(Value::Object(f))
+    }
+
+    fn set_json_field(&mut self, ctx: &egui::Context, field: &str, value: Value) -> Result<(), String> {
+        if field.starts_with("__") || !self.fields.contains_key(field) {
+            return Err(format!("the AI Upscale dialog has no field `{field}`"));
+        }
+        self.fields.insert(field.into(), value);
+        ctx.request_repaint();
+        Ok(())
+    }
 }
 
 /// The dialog for a parameterless `ai.upscale`; a call with params runs without one.
@@ -37,7 +89,10 @@ pub fn menu(app: &mut PhotocraftApp, id: &str, params: &Value) -> Option<Result<
     if id != COMMAND || params.as_object().is_some_and(|m| m.keys().any(|k| !k.starts_with("__"))) {
         return None;
     }
-    Some(Ok(json!({ "dialog": open(app) })))
+    if let Err(e) = photocraft_engine::commands::find(COMMAND).map_or(Ok(()), |spec| (spec.enabled)(&app.session)) {
+        return Some(Err(e.to_string()));
+    }
+    Some(Ok(json!({ "dialog": open(app).value().to_string() })))
 }
 
 /// The defaults under what was chosen last time.
@@ -56,19 +111,23 @@ fn starting_values(app: &PhotocraftApp) -> Map<String, Value> {
     f
 }
 
-pub fn open(app: &mut PhotocraftApp) -> u64 {
+/// The fields a new dialog starts with: the remembered values and the active document's size.
+fn opening_fields(app: &PhotocraftApp) -> Map<String, Value> {
     let mut f = starting_values(app);
-    f.insert("__command".into(), json!(COMMAND));
-    f.insert("__label".into(), json!("AI Upscale…"));
-    f.insert(MARK.into(), json!(true));
     let size = app.session.active().map(|st| (st.doc.size.width, st.doc.size.height)).unwrap_or((0, 0));
     f.insert("__width".into(), json!(size.0));
     f.insert("__height".into(), json!(size.1));
-    app.ui.open_dialog(DialogKind::Command, f)
+    f
 }
 
-/// Alt+Cancel: the workflow's own values. The server stays, and so does what it listed.
-pub fn reset(f: &mut Map<String, Value>) {
+pub fn open(app: &mut PhotocraftApp) -> DialogId {
+    let fields = opening_fields(app);
+    app.framework.dialogs.open(AiUpscaleDialog { fields })
+}
+
+/// The workflow's own values. The server stays, and so does what it listed.
+#[cfg(test)]
+fn reset(f: &mut Map<String, Value>) {
     let url = f.get(URL).cloned();
     f.retain(|k, _| k.starts_with("__"));
     f.extend(workflow::defaults());
@@ -81,6 +140,7 @@ fn params(f: &Map<String, Value>) -> Map<String, Value> {
     f.iter().filter(|(k, _)| !k.starts_with("__") && k.as_str() != RANDOMIZE).map(|(k, v)| (k.clone(), v.clone())).collect()
 }
 
+/// OK: runs the command with the dialog's values and remembers them once it started.
 pub fn confirm(app: &mut PhotocraftApp, f: &Map<String, Value>) -> Result<Value, String> {
     let mut f = f.clone();
     if f.get(RANDOMIZE).and_then(Value::as_bool).unwrap_or(false) {
@@ -91,9 +151,21 @@ pub fn confirm(app: &mut PhotocraftApp, f: &Map<String, Value>) -> Result<Value,
         // With the seed this run used, so a good result can be repeated.
         let mut remembered = params(&f);
         remembered.insert(RANDOMIZE.into(), f.get(RANDOMIZE).cloned().unwrap_or(json!(false)));
-        app.session.prefs.edit(|p| p.dialogs.insert(COMMAND.into(), Value::Object(remembered)));
+        app.session.edit_prefs(|p| {
+            p.dialogs.insert(COMMAND.into(), Value::Object(remembered));
+        });
     }
     result
+}
+
+/// The dialog's result pump (a `TAKERS` row): OK runs the upscale; Cancel runs nothing.
+pub(crate) fn take(app: &mut PhotocraftApp, _ctx: &egui::Context) {
+    if let Some(DialogResult::Ok(fields)) = app.framework.dialogs.take::<AiUpscaleDialog>()
+        && let Err(error) = confirm(app, &fields)
+    {
+        app.ui.status = error;
+        app.ui.status_error = true;
+    }
 }
 
 #[cfg(not(target_arch = "wasm32"))]
@@ -181,17 +253,28 @@ fn number(f: &Map<String, Value>, key: &str) -> f64 {
     f.get(key).and_then(Value::as_f64).unwrap_or(0.0)
 }
 
+/// A row's label, right-aligned in the label column; a long translation is cut, never run into the field.
 fn label(ui: &mut egui::Ui, text: &str) {
     let t = Tokens::get(ui.ctx());
-    let (r, _) = ui.allocate_exact_size(vec2(LABEL_W, 22.0), Sense::hover());
-    // A long translation is cut, never run into the field.
-    let galley = crate::widgets::tab_strip::elided(ui, text, FontId::proportional(12.0), t.text_dim, LABEL_W - 6.0);
-    let at = pos2(r.right() - 6.0 - galley.size().x, r.center().y - galley.size().y / 2.0);
-    ui.painter().galley(at, galley, t.text_dim);
+    ui.allocate_ui_with_layout(egui::vec2(LABEL_W, 22.0), egui::Layout::right_to_left(egui::Align::Center), |ui| {
+        ui.add(egui::Label::new(RichText::new(text).font(FontId::proportional(12.0)).color(t.text_dim)).truncate());
+    });
+}
+
+/// Indents a row past the label column.
+fn indent(ui: &mut egui::Ui) {
+    ui.add_space(LABEL_W + ui.spacing().item_spacing.x);
 }
 
 fn tip(response: egui::Response, o: &Opt) -> egui::Response {
     if o.tip.is_empty() { response } else { response.on_hover_text(tl!(o.tip)) }
+}
+
+/// A section's heading and rule.
+fn section(ui: &mut egui::Ui, title: &str) {
+    let t = Tokens::get(ui.ctx());
+    ui.label(RichText::new(title).font(FontId::proportional(12.0)).color(t.text).strong());
+    ui.separator();
 }
 
 /// What the server lists for option `key`, with the current value first when it isn't listed.
@@ -214,26 +297,29 @@ fn absent_choices(f: &Map<String, Value>) -> Vec<String> {
     workflow::OPTIONS.iter().filter(absent).map(|o| text(f, o.key)).collect()
 }
 
-/// A value as the field shows it: three decimals are all any option uses, and an `f32` field would
-/// otherwise store 0.95 as 0.949999988.
-fn tidy(value: f32) -> f64 {
-    (f64::from(value) * 1000.0).round() / 1000.0
+/// A value as the field shows it: three decimals are all any option uses.
+fn tidy(value: f64) -> f64 {
+    (value * 1000.0).round() / 1000.0
 }
 
-/// A whole number too large for an `f32` field.
-fn long_int_field(ui: &mut egui::Ui, f: &mut Map<String, Value>, key: &str, max: u64, width: f32) -> egui::Response {
-    let id = egui::Id::unique(("ai-upscale-int", key));
-    let stored = f.get(key).and_then(Value::as_u64).unwrap_or(0);
-    let held: Option<(u64, String)> = ui.ctx().data(|d| d.get_temp(id));
-    let mut shown = held.filter(|(value, _)| *value == stored).map_or_else(|| stored.to_string(), |(_, text)| text);
-    let response = crate::widgets::text_field(ui, id.with("field"), &mut shown, "", width, true);
+/// A whole-number field; `i64` so seeds past `f32`'s exact range keep every digit, and -1 ("no
+/// limit") stays.
+fn int_field(ui: &mut egui::Ui, f: &mut Map<String, Value>, key: &str, min: i64, max: i64, width: f32) -> egui::Response {
+    let max = max.max(min);
+    let mut value = f.get(key).and_then(Value::as_i64).unwrap_or(min).clamp(min, max);
+    let response = ui.add_sized([width, 22.0], egui::DragValue::new(&mut value).range(min..=max).speed(1.0));
     if response.changed() {
-        shown.retain(|c| c.is_ascii_digit());
-        if let Ok(value) = shown.parse::<u64>() {
-            f.insert(key.into(), json!(value.min(max)));
-        }
-        let value = f.get(key).and_then(Value::as_u64).unwrap_or(0);
-        ui.ctx().data_mut(|d| d.insert_temp(id, (value, shown)));
+        f.insert(key.into(), json!(value));
+    }
+    response
+}
+
+/// A number field over `min..=max`, with an optional unit after it.
+fn float_field(ui: &mut egui::Ui, f: &mut Map<String, Value>, key: &str, min: f64, max: f64, suffix: &str) -> egui::Response {
+    let mut value = number(f, key).clamp(min, max);
+    let response = ui.add_sized([84.0, 22.0], egui::DragValue::new(&mut value).range(min..=max).speed(0.01).max_decimals(3).suffix(suffix));
+    if response.changed() {
+        f.insert(key.into(), json!(tidy(value)));
     }
     response
 }
@@ -242,9 +328,9 @@ fn long_int_field(ui: &mut egui::Ui, f: &mut Map<String, Value>, key: &str, max:
 fn option_row(ui: &mut egui::Ui, f: &mut Map<String, Value>, o: &Opt) {
     if o.kind == Kind::Bool {
         ui.horizontal(|ui| {
-            ui.add_space(LABEL_W + ui.spacing().item_spacing.x);
+            indent(ui);
             let mut on = f.get(o.key).and_then(Value::as_bool).unwrap_or(false);
-            if tip(crate::widgets::checkbox(ui, &mut on, tl!(o.label)), o).changed() {
+            if tip(ui.checkbox(&mut on, tl!(o.label)), o).changed() {
                 f.insert(o.key.into(), json!(on));
             }
         });
@@ -256,49 +342,44 @@ fn option_row(ui: &mut egui::Ui, f: &mut Map<String, Value>, o: &Opt) {
         let width = ui.available_width().min(FIELD_W);
         match o.kind {
             Kind::Choice => {
-                let mut current = text(f, o.key);
-                let list = choices(f, o.key, &current);
-                let options: Vec<(String, &str)> = list.iter().map(|c| (c.clone(), c.as_str())).collect();
-                // The list shows a whole file name; the closed button stays in the column.
-                let (rect, _) = ui.allocate_exact_size(vec2(width, 24.0), Sense::hover());
-                let mut field = ui.new_child(egui::UiBuilder::new().max_rect(rect).layout(egui::Layout::left_to_right(egui::Align::Center)));
-                field.set_clip_rect(rect.intersect(ui.clip_rect()));
-                if crate::widgets::dropdown_literal(&mut field, &format!("ai-upscale-{}", o.key), tl!(o.label), &mut current, &options, width) {
-                    f.insert(o.key.into(), json!(current));
-                }
-            }
-            Kind::Int { max, .. } if max > 1 << 24 => {
-                long_int_field(ui, f, o.key, max as u64, 180.0);
+                let current = text(f, o.key);
+                let entries: Vec<Entry<String>> = choices(f, o.key, &current).into_iter().map(|c| Entry::new(c.clone(), label_of(&c))).collect();
+                ui.allocate_ui(egui::vec2(width, 22.0), |ui| {
+                    let out = Select::new(label_of(tl!(o.label)), Bind::given(current.clone()), &entries).show(ui);
+                    if let Some(picked) = out.value().filter(|p| **p != current).cloned() {
+                        f.insert(o.key.into(), json!(picked));
+                    }
+                });
             }
             Kind::Int { min, max } => {
-                let mut value = number(f, o.key) as f32;
-                if tip(crate::widgets::value_field_named(ui, tl!(o.label), &mut value, min as f32..=max as f32, "", 84.0), o).changed() {
-                    f.insert(o.key.into(), json!(value.round() as i64));
-                }
+                tip(int_field(ui, f, o.key, min, max, if max > 1 << 24 { 180.0 } else { 84.0 }), o);
             }
             Kind::Float { min, max } => {
-                let mut value = number(f, o.key) as f32;
-                if tip(crate::widgets::value_field_named(ui, tl!(o.label), &mut value, min as f32..=max as f32, "", 84.0), o).changed() {
-                    f.insert(o.key.into(), json!(tidy(value)));
-                }
+                tip(float_field(ui, f, o.key, min, max, ""), o);
             }
             Kind::Text => {
                 let mut value = text(f, o.key);
-                let response = crate::widgets::text_field(ui, egui::Id::unique(("ai-upscale", o.key)), &mut value, "", width, false);
-                if tip(response, o).changed() {
+                if tip(ui.add(egui::TextEdit::singleline(&mut value).desired_width(width)), o).changed() {
                     f.insert(o.key.into(), json!(value));
                 }
             }
             Kind::Multiline => {
                 let mut value = text(f, o.key);
-                let response = ui.add(egui::TextEdit::multiline(&mut value).desired_width(width).desired_rows(3));
-                crate::field_tab::register(ui.ctx(), response.id);
-                if tip(response, o).changed() {
+                if tip(ui.add(egui::TextEdit::multiline(&mut value).desired_width(width).desired_rows(3)), o).changed() {
                     f.insert(o.key.into(), json!(value));
                 }
             }
             Kind::Bool => {}
         }
+    });
+}
+
+/// A note under the fields, wrapped to the field column.
+fn note(ui: &mut egui::Ui, text: String, color: egui::Color32) {
+    ui.horizontal(|ui| {
+        indent(ui);
+        ui.set_max_width(FIELD_W);
+        ui.add(egui::Label::new(RichText::new(text).font(FontId::proportional(11.5)).color(color)).wrap());
     });
 }
 
@@ -308,7 +389,7 @@ fn server_rows(ui: &mut egui::Ui, f: &mut Map<String, Value>) {
     ui.horizontal(|ui| {
         label(ui, tl!("ComfyUI address:"));
         let mut url = text(f, URL);
-        let response = crate::widgets::text_field(ui, egui::Id::unique("ai-upscale-url"), &mut url, photocraft_comfy::DEFAULT_URL, FIELD_W - 92.0, false);
+        let response = ui.add(egui::TextEdit::singleline(&mut url).hint_text(photocraft_comfy::DEFAULT_URL).desired_width(FIELD_W - 92.0));
         if response.changed() {
             f.insert(URL.into(), json!(url));
             f.insert("__urlEdited".into(), json!(true));
@@ -317,66 +398,49 @@ fn server_rows(ui: &mut egui::Ui, f: &mut Map<String, Value>) {
             connect = true;
         }
         let probing = f.contains_key("__probing");
-        connect |= ui.add_enabled_ui(!probing, |ui| crate::widgets::secondary_button(ui, tl!("Connect"), 84.0)).inner.clicked();
+        connect |= ui.add_enabled(!probing, egui::Button::new(tl!("Connect")).min_size(egui::vec2(84.0, 22.0))).clicked();
     });
     if connect {
         start_probe(ui.ctx(), f);
     }
-    let status = text(f, "__status");
     let color = match f.get("__ok").and_then(Value::as_bool) {
         Some(true) => t.text_dim,
         Some(false) => t.danger,
         None => t.text_faint,
     };
-    ui.horizontal(|ui| {
-        ui.add_space(LABEL_W + ui.spacing().item_spacing.x);
-        ui.set_max_width(FIELD_W);
-        ui.add(egui::Label::new(egui::RichText::new(status).font(FontId::proportional(11.5)).color(color)).wrap());
-    });
+    note(ui, text(f, "__status"), color);
     let missing: Vec<String> =
         f.get("__missing").and_then(Value::as_array).map(|l| l.iter().filter_map(Value::as_str).map(str::to_string).collect()).unwrap_or_default();
     let absent = absent_choices(f);
-    let warning = if !missing.is_empty() {
+    if !missing.is_empty() {
         let template = "This server lacks nodes the workflow needs: {nodes}";
-        Some(crate::i18n::fmt(tl!(template), &[("nodes", missing.join(", ").as_str())]))
+        note(ui, crate::i18n::fmt(tl!(template), &[("nodes", missing.join(", ").as_str())]), t.danger);
     } else if !absent.is_empty() {
         let template = "Not on this server: {names}";
-        Some(crate::i18n::fmt(tl!(template), &[("names", absent.join(", ").as_str())]))
-    } else {
-        None
-    };
-    if let Some(warning) = warning {
-        ui.horizontal(|ui| {
-            ui.add_space(LABEL_W + ui.spacing().item_spacing.x);
-            ui.set_max_width(FIELD_W);
-            ui.add(egui::Label::new(egui::RichText::new(warning).font(FontId::proportional(11.5)).color(t.danger)).wrap());
-        });
+        note(ui, crate::i18n::fmt(tl!(template), &[("names", absent.join(", ").as_str())]), t.danger);
     }
 }
 
 fn output_rows(ui: &mut egui::Ui, f: &mut Map<String, Value>) {
     let t = Tokens::get(ui.ctx());
-    crate::widgets::section_label(ui, tl!("Output"));
-    crate::widgets::hairline(ui);
+    section(ui, tl!("Output"));
     ui.horizontal(|ui| {
         label(ui, tl!("Size:"));
-        let mut mode = text(f, "sizeMode");
-        let modes = [("megapixels".to_string(), tl!("Megapixels")), ("scale".to_string(), tl!("Multiple of source"))];
-        if crate::widgets::dropdown(ui, "ai-upscale-size-mode", tl!("Size"), &mut mode, &modes, 150.0) {
-            f.insert("sizeMode".into(), json!(mode));
+        let mode = if text(f, "sizeMode") == "scale" { "scale".to_string() } else { "megapixels".to_string() };
+        let modes = [Entry::new("megapixels".to_string(), label_of(tl!("Megapixels"))), Entry::new("scale".to_string(), label_of(tl!("Multiple of source")))];
+        let mut picked = mode.clone();
+        ui.allocate_ui(egui::vec2(150.0, 22.0), |ui| {
+            if let Some(value) = Select::new(label_of(tl!("Size")), Bind::given(mode.clone()), &modes).show(ui).value().cloned() {
+                picked = value;
+            }
+        });
+        if picked != mode {
+            f.insert("sizeMode".into(), json!(picked));
         }
-        if mode == "scale" {
-            let mut value = number(f, "scale") as f32;
-            let max = workflow::MAX_SCALE as f32;
-            if crate::widgets::value_field_named(ui, tl!("Multiple of source"), &mut value, 0.01..=max, "×", 84.0).changed() {
-                f.insert("scale".into(), json!(tidy(value)));
-            }
+        if picked == "scale" {
+            float_field(ui, f, "scale", 0.01, workflow::MAX_SCALE, "×");
         } else {
-            let mut value = number(f, "megapixels") as f32;
-            let max = workflow::MAX_MEGAPIXELS as f32;
-            if crate::widgets::value_field_named(ui, tl!("Megapixels"), &mut value, 0.01..=max, "MP", 84.0).changed() {
-                f.insert("megapixels".into(), json!(tidy(value)));
-            }
+            float_field(ui, f, "megapixels", 0.01, workflow::MAX_MEGAPIXELS, " MP");
         }
     });
     let (width, height) = (number(f, "__width") as u32, number(f, "__height") as u32);
@@ -384,16 +448,13 @@ fn output_rows(ui: &mut egui::Ui, f: &mut Map<String, Value>) {
         let (w, h) = size.output(width, height, number(f, "divisibleBy").clamp(0.0, 512.0) as u32);
         let template = "{source} source → {output} px";
         let line = crate::i18n::fmt(tl!(template), &[("source", format!("{width} × {height}").as_str()), ("output", format!("{w} × {h}").as_str())]);
-        ui.horizontal(|ui| {
-            ui.add_space(LABEL_W + ui.spacing().item_spacing.x);
-            ui.label(egui::RichText::new(line).font(FontId::proportional(11.5)).color(t.text_dim));
-        });
+        note(ui, line, t.text_dim);
     }
     ui.horizontal(|ui| {
         label(ui, tl!("Seed:"));
         let mut randomize = f.get(RANDOMIZE).and_then(Value::as_bool).unwrap_or(false);
-        ui.add_enabled_ui(!randomize, |ui| long_int_field(ui, f, "seed", workflow::MAX_SEED, 120.0));
-        if crate::widgets::checkbox(ui, &mut randomize, tl!("New seed each run")).changed() {
+        ui.add_enabled_ui(!randomize, |ui| int_field(ui, f, "seed", 0, i64::try_from(workflow::MAX_SEED).unwrap_or(i64::MAX), 160.0));
+        if ui.checkbox(&mut randomize, tl!("New seed each run")).changed() {
             f.insert(RANDOMIZE.into(), json!(randomize));
         }
     });
@@ -414,7 +475,7 @@ fn advanced_rows(ui: &mut egui::Ui, f: &mut Map<String, Value>) {
     });
 }
 
-pub fn body(ui: &mut egui::Ui, f: &mut Map<String, Value>) {
+fn body(ui: &mut egui::Ui, f: &mut Map<String, Value>) {
     ui.spacing_mut().item_spacing.y = 6.0;
     ui.set_width(LABEL_W + FIELD_W + 12.0);
     finish_probe(ui.ctx(), f);
@@ -425,8 +486,7 @@ pub fn body(ui: &mut egui::Ui, f: &mut Map<String, Value>) {
     ui.add_space(4.0);
     output_rows(ui, f);
     ui.add_space(4.0);
-    crate::widgets::section_label(ui, tl!(Section::Models.label()));
-    crate::widgets::hairline(ui);
+    section(ui, tl!(Section::Models.label()));
     for o in workflow::OPTIONS.iter().filter(|o| o.section == Section::Models) {
         option_row(ui, f, o);
     }
@@ -438,31 +498,28 @@ pub fn body(ui: &mut egui::Ui, f: &mut Map<String, Value>) {
 mod tests {
     use super::*;
 
-    fn app() -> PhotocraftApp {
+    fn app() -> Box<PhotocraftApp> {
         let mut app = PhotocraftApp::new(photocraft_engine::Session::new(), crate::Services::default());
         app.session.execute("file.new", json!({"width": 1000, "height": 500})).unwrap();
         app
     }
 
-    fn fields(app: &PhotocraftApp, id: u64) -> &Map<String, Value> {
-        &app.ui.dialogs.iter().find(|d| d.id == id).unwrap().fields
+    fn fields(app: &PhotocraftApp) -> Map<String, Value> {
+        app.framework.dialogs.get::<AiUpscaleDialog>().unwrap().fields.clone()
     }
 
     #[test]
     fn the_menu_item_opens_the_dialog_on_the_workflow_s_values() {
         let mut app = app();
-        let ctx = egui::Context::default();
+        let ctx = app.ctx().clone();
         let r = crate::menus::invoke(&mut app, &ctx, COMMAND, json!({})).unwrap();
-        let id = r["dialog"].as_u64().unwrap();
-        let f = fields(&app, id);
+        assert!(r["dialog"].is_string());
+        let f = fields(&app);
         assert_eq!(f[URL], photocraft_comfy::DEFAULT_URL);
         assert_eq!(f["megapixels"], 4);
         assert_eq!(f["steps"], 8);
         assert_eq!((f["__width"].as_u64(), f["__height"].as_u64()), (Some(1000), Some(500)));
-        assert_eq!(crate::dialogs::title(app.ui.dialogs.iter().find(|d| d.id == id).unwrap()), "AI Upscale");
-        crate::dialogs::cancel(&mut app, id).unwrap();
-        assert!(app.ui.dialogs.is_empty());
-        assert!(!app.session.prefs().dialogs.contains_key(COMMAND), "Cancel remembers nothing");
+        assert!(!app.session.prefs().dialogs.contains_key(COMMAND), "opening remembers nothing");
     }
 
     #[test]
@@ -470,7 +527,6 @@ mod tests {
         let mut f = workflow::defaults();
         f.insert(URL.into(), json!("x"));
         f.insert(RANDOMIZE.into(), json!(true));
-        f.insert(MARK.into(), json!(true));
         f.insert("__choices".into(), json!({}));
         let p = params(&f);
         assert!(p.contains_key(URL) && p.contains_key("seed"));
@@ -478,37 +534,48 @@ mod tests {
     }
 
     #[test]
-    fn a_failed_run_keeps_the_dialog_s_choice_of_nothing_and_says_why() {
+    fn a_failed_run_remembers_nothing_and_says_why() {
         let mut app = app();
         // A port nothing listens on: the run fails, whether inline or as a job.
         let port = std::net::TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
-        let id = open(&mut app);
-        app.ui.dialog_mut(id).unwrap().fields.insert(URL.into(), json!(format!("http://127.0.0.1:{port}")));
-        let e = crate::dialogs::confirm(&mut app, id).unwrap_err();
+        let mut f = opening_fields(&app);
+        f.insert(URL.into(), json!(format!("http://127.0.0.1:{port}")));
+        let e = confirm(&mut app, &f).unwrap_err();
         assert!(e.contains("Could not reach ComfyUI"), "{e}");
         assert!(!app.session.prefs().dialogs.contains_key(COMMAND));
     }
 
     #[test]
-    fn a_new_seed_is_rolled_for_each_run_and_kept_for_the_next_open() {
+    fn remembered_values_come_back_and_unknown_ones_drop_out() {
         let mut app = app();
-        let id = open(&mut app);
-        let f = &mut app.ui.dialog_mut(id).unwrap().fields;
+        let mut f = opening_fields(&app);
         f.insert(URL.into(), json!("not a url at all"));
-        let fixed = fields(&app, id).clone();
         // Bad address: nothing runs, nothing is remembered, and the value isn't lost to a panic.
-        assert!(confirm(&mut app, &fixed).is_err());
+        assert!(confirm(&mut app, &f).is_err());
 
         let mut saved = workflow::defaults();
         saved.insert("seed".into(), json!(1234));
         saved.insert("steps".into(), json!(12));
         saved.insert(RANDOMIZE.into(), json!(false));
         saved.insert("fromAnOldVersion".into(), json!(1));
-        app.session.prefs.edit(|p| p.dialogs.insert(COMMAND.into(), Value::Object(saved)));
-        let id = open(&mut app);
-        let f = fields(&app, id);
+        app.session.edit_prefs(|p| {
+            p.dialogs.insert(COMMAND.into(), Value::Object(saved));
+        });
+        let f = opening_fields(&app);
         assert_eq!((&f["seed"], &f["steps"], &f[RANDOMIZE]), (&json!(1234), &json!(12), &json!(false)));
         assert!(!f.contains_key("fromAnOldVersion"));
+    }
+
+    #[test]
+    fn automation_sets_known_fields_only() {
+        let mut app = app();
+        open(&mut app);
+        let ctx = app.ctx().clone();
+        let dialog = app.framework.dialogs.get_mut::<AiUpscaleDialog>().unwrap();
+        assert!(dialog.set_json_field(&ctx, "steps", json!(20)).is_ok());
+        assert!(dialog.set_json_field(&ctx, "nope", json!(1)).is_err());
+        assert!(dialog.set_json_field(&ctx, "__status", json!("x")).is_err());
+        assert_eq!(dialog.json_fields().unwrap()["steps"], 20);
     }
 
     #[test]
@@ -516,12 +583,10 @@ mod tests {
         let mut f = workflow::defaults();
         f.insert(URL.into(), json!("http://gpu:8188"));
         f.insert("steps".into(), json!(99));
-        f.insert(MARK.into(), json!(true));
         f.insert("__choices".into(), json!({"unet": ["a"]}));
         reset(&mut f);
         assert_eq!(f["steps"], 8);
         assert_eq!(f[URL], "http://gpu:8188");
-        assert!(owns(&f));
         assert_eq!(f["__choices"], json!({"unet": ["a"]}));
     }
 
@@ -564,5 +629,7 @@ mod tests {
         let mut app = PhotocraftApp::new(photocraft_engine::Session::new(), crate::Services::default());
         assert!((photocraft_engine::commands::find(COMMAND).unwrap().enabled)(&app.session).is_err());
         assert!(app.run(COMMAND, json!({"url": "http://127.0.0.1:9"})).is_err());
+        let ctx = app.ctx().clone();
+        assert!(crate::menus::invoke(&mut app, &ctx, COMMAND, json!({})).is_err(), "no dialog without a document");
     }
 }

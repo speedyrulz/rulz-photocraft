@@ -24,6 +24,15 @@ pub struct StoreView {
     pub selected: BTreeSet<String>,
 }
 
+/// Plugins › Browse Plugins… and Manage Plugins…; `None` for ids this module doesn't own.
+pub fn menu(app: &mut PhotocraftApp, id: &str) -> Option<Result<Value, String>> {
+    match id {
+        "plugins.browse" => Some(Ok(open(app, false))),
+        "plugins.manage" => Some(Ok(open(app, true))),
+        _ => None,
+    }
+}
+
 pub fn open(app: &mut PhotocraftApp, installed_only: bool) -> Value {
     let v = &mut app.ui.plugin_store;
     v.open = true;
@@ -80,6 +89,14 @@ enum Action {
     Link(String),
 }
 
+/// The height of the window's buttons.
+const BUTTON_H: f32 = 24.0;
+
+/// A row's action button, one width for every label.
+fn button(ui: &mut egui::Ui, label: &str) -> egui::Response {
+    ui.add(egui::Button::new(label).min_size(egui::vec2(84.0, BUTTON_H)))
+}
+
 fn size_text(bytes: usize) -> String {
     match bytes {
         0..1024 => format!("{bytes} B"),
@@ -113,22 +130,22 @@ pub fn show(app: &mut PhotocraftApp, ctx: &egui::Context) {
             let t = crate::theme::Tokens::get(ctx);
             let view = &mut app.ui.plugin_store;
             ui.horizontal(|ui| {
-                if crate::widgets::pill_tab(ui, "Browse", !view.installed_only).clicked() {
+                if ui.selectable_label(!view.installed_only, tl!("Browse")).clicked() {
                     view.installed_only = false;
                 }
-                if crate::widgets::pill_tab(ui, "Installed", view.installed_only).clicked() {
+                if ui.selectable_label(view.installed_only, tl!("Installed")).clicked() {
                     view.installed_only = true;
                 }
                 ui.add_space(8.0);
                 let w = (ui.available_width() - 4.0).max(120.0);
-                crate::widgets::text_field(ui, egui::Id::unique("plugin_store_query"), &mut view.query, tl!("Search plug-ins"), w, false);
+                ui.add(egui::TextEdit::singleline(&mut view.query).id_salt("plugin_store_query").hint_text(tl!("Search plug-ins")).desired_width(w));
             });
             ui.add_space(6.0);
             if !available {
                 ui.colored_label(t.warning, tl!("Downloading plug-ins is not available in this build."));
                 ui.add_space(4.0);
             }
-            let footer = crate::widgets::button_height(ctx) + 44.0;
+            let footer = BUTTON_H + 44.0;
             egui::ScrollArea::vertical().auto_shrink([false, false]).max_height((ctx.content_rect().height() - 220.0 - footer).clamp(120.0, 440.0)).show(ui, |ui| {
                 if entries.is_empty() {
                     ui.add_space(12.0);
@@ -140,7 +157,7 @@ pub fn show(app: &mut PhotocraftApp, ctx: &egui::Context) {
                         collection = &e.collection;
                         ui.add_space(8.0);
                         ui.horizontal(|ui| {
-                            crate::widgets::section_label(ui, &e.collection);
+                            ui.label(egui::RichText::new(&e.collection).font(crate::theme::medium(12.0)).color(t.text));
                             if ui.link(tl!("Source on GitHub")).on_hover_text(&e.repo).clicked() {
                                 action = Some(Action::Link(e.repo.clone()));
                             }
@@ -148,14 +165,14 @@ pub fn show(app: &mut PhotocraftApp, ctx: &egui::Context) {
                         if let Some(why) = &e.deprecated {
                             ui.add(egui::Label::new(egui::RichText::new(why).color(t.warning)).wrap());
                         }
-                        crate::widgets::hairline(ui);
+                        ui.separator();
                     }
                     ui.add_space(4.0);
                     ui.horizontal(|ui| {
                         let mut ticked = view.selected.contains(&e.id);
                         let can_tick = available && matches!(state, State::NotInstalled | State::Update);
                         ui.add_enabled_ui(can_tick, |ui| {
-                            let r = crate::widgets::checkbox(ui, &mut ticked, "");
+                            let r = ui.checkbox(&mut ticked, "");
                             // The name is drawn beside the box, not as its label: give the box it too.
                             r.widget_info(|| egui::WidgetInfo::selected(egui::Role::CheckBox, can_tick, ticked, &e.name));
                             if r.changed() {
@@ -181,7 +198,7 @@ pub fn show(app: &mut PhotocraftApp, ctx: &egui::Context) {
                         });
                         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| match state {
                             State::Busy => {
-                                if crate::widgets::secondary_button(ui, tl!("Cancel"), 84.0).clicked() {
+                                if button(ui, tl!("Cancel")).clicked() {
                                     action = Some(Action::Cancel(e.id.clone()));
                                 }
                                 match progress {
@@ -195,18 +212,18 @@ pub fn show(app: &mut PhotocraftApp, ctx: &egui::Context) {
                                 }
                             }
                             State::Installed => {
-                                if crate::widgets::secondary_button(ui, tl!("Uninstall"), 84.0).clicked() {
+                                if button(ui, tl!("Uninstall")).clicked() {
                                     action = Some(Action::Uninstall(e.id.clone()));
                                 }
                             }
                             State::NotInstalled | State::Update => {
                                 let label = if *state == State::Update { tl!("Update") } else if matches!(job, Some(Job::Failed { .. })) { tl!("Retry") } else { tl!("Install") };
-                                let clicked = ui.add_enabled_ui(available, |ui| crate::widgets::secondary_button(ui, label, 84.0).clicked()).inner;
+                                let clicked = ui.add_enabled_ui(available, |ui| button(ui, label).clicked()).inner;
                                 if clicked {
                                     action = Some(Action::Install(vec![e.id.clone()]));
                                 }
                                 // An outdated plug-in can still be removed when updating it fails or can't run.
-                                if *state == State::Update && crate::widgets::secondary_button(ui, tl!("Uninstall"), 84.0).clicked() {
+                                if *state == State::Update && button(ui, tl!("Uninstall")).clicked() {
                                     action = Some(Action::Uninstall(e.id.clone()));
                                 }
                             }
@@ -215,7 +232,7 @@ pub fn show(app: &mut PhotocraftApp, ctx: &egui::Context) {
                 }
             });
             ui.add_space(6.0);
-            crate::widgets::hairline(ui);
+            ui.separator();
             ui.add_space(4.0);
             ui.add(
                 egui::Label::new(
@@ -234,7 +251,8 @@ pub fn show(app: &mut PhotocraftApp, ctx: &egui::Context) {
             ui.horizontal(|ui| {
                 let label = crate::i18n::fmt(tl!("Install Selected ({count})"), &[("count", &ticked.len().to_string())]);
                 let enabled = available && !ticked.is_empty();
-                if ui.add_enabled_ui(enabled, |ui| crate::widgets::primary_button(ui, &label, 160.0).clicked()).inner {
+                let primary = egui::Button::new(egui::RichText::new(&label).color(t.primary_text)).fill(t.primary_bg).min_size(egui::vec2(160.0, BUTTON_H));
+                if ui.add_enabled(enabled, primary).clicked() {
                     action = Some(Action::Install(ticked.clone()));
                 }
             });
@@ -243,7 +261,10 @@ pub fn show(app: &mut PhotocraftApp, ctx: &egui::Context) {
     match action {
         Some(Action::Install(ids)) => match app.run("plugin.store.install", json!({"ids": ids})) {
             Ok(_) => app.ui.plugin_store.selected.retain(|id| !ids.contains(id)),
-            Err(e) => app.ui.status = e,
+            Err(e) => {
+                app.ui.status = e;
+                app.ui.status_error = true;
+            }
         },
         Some(Action::Uninstall(id)) => {
             if let Err(e) = app.run("plugin.store.uninstall", json!({"id": id})) {
@@ -256,7 +277,7 @@ pub fn show(app: &mut PhotocraftApp, ctx: &egui::Context) {
             }
         }
         Some(Action::Link(url)) => {
-            crate::links::open(app, ctx, &url);
+            let _ = crate::links::open(app, ctx, &url);
         }
         None => {}
     }

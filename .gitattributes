@@ -1,3 +1,6 @@
 # Stored exactly as written, with Windows line endings: people download these files straight from
 # GitHub, and cmd misreads labels and lines without them.
 *.bat -text
+
+# The craft-i18n pin: CI and the build read it as one SHA, so it stays LF everywhere (readers trim it too).
+craft-i18n.rev text eol=lf

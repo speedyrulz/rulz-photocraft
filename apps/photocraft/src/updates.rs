@@ -1,31 +1,8 @@
-//! Release checks through `craft-update`, the library every Craft App shares. Only public release
-//! metadata is requested.
+//! This fork's update installer. Its releases aren't code-signed, and `craft-update` won't
+//! self-update an unsigned copy on Windows, so the update prompt's download runs the `update.bat`
+//! that `install.bat` put beside the app instead (`Services::install_update`).
 
-use photocraft_engine::updates_cmds::{CheckFn, CheckResult, Release};
 use photocraft_ui_egui::InstallUpdateFn;
-
-pub fn service() -> CheckFn {
-    Box::new(|| {
-        let (tx, rx) = std::sync::mpsc::channel();
-        std::thread::Builder::new()
-            .name("update check".into())
-            .spawn(move || {
-                let result = check();
-                if let Err(e) = &result {
-                    log::warn!("Update check: {e}");
-                }
-                let _ = tx.send(result);
-            })
-            .map_err(|e| format!("Could not start update check: {e}"))?;
-        Ok(rx)
-    })
-}
-
-fn check() -> CheckResult {
-    let http = craft_update::Http::new("PhotoCraft/Update")?;
-    let found = craft_update::check_for_update(&photocraft_ui_egui::UPDATE_APP, &http, photocraft_engine::build_info::VERSION)?;
-    Ok(found.map(|release| Release { version: release.tag.trim_start_matches(['v', 'V']).to_string(), url: release.html_url }))
-}
 
 /// Runs the `update.bat` that `install.bat` put beside this program, when there is one. It waits
 /// for this process to exit, replaces the app with the fork's newest release and starts it again.

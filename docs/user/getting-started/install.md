@@ -16,7 +16,7 @@ The quickest way is `install.bat`:
 1. Download [`install.bat`](https://github.com/speedyrulz/rulz-photocraft/raw/main/install.bat) and [`update.bat`](https://github.com/speedyrulz/rulz-photocraft/raw/main/update.bat) into the same folder.
 2. Double-click `install.bat`. It downloads the latest release, installs it for your account and adds a shortcut to your desktop. It needs no administrator rights.
 
-When a new version is out, RulZ Photocraft offers it as you start the app: choose **Install** to update and restart, or **Ignore** to skip that version. **Help › Check for Updates** still offers a version you ignored. You can also update by double-clicking `update.bat`.
+When a new version is out, RulZ Photocraft offers it as you start the app: choose **Download** to install it with `update.bat` and restart (save your documents first), or **Later** to keep working. **Help › Check for Updates** checks again at any time. You can also update by double-clicking `update.bat`.
 
 To uninstall, delete the desktop shortcut and the folder `%LOCALAPPDATA%\Programs\RulZ Photocraft`.
 
