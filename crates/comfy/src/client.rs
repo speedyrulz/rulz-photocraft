@@ -178,8 +178,7 @@ impl Client {
     pub fn open_progress(&self) -> Option<Progress> {
         let rest = self.base.strip_prefix("http://")?;
         let (host, port) = url::host_port(&self.base)?;
-        let addr = (host.as_str(), port).to_socket_addrs().ok()?.next()?;
-        let stream = TcpStream::connect_timeout(&addr, CONNECT_TIMEOUT).ok()?;
+        let stream = connect_any((host.as_str(), port).to_socket_addrs().ok()?)?;
         stream.set_read_timeout(Some(CONNECT_TIMEOUT)).ok()?;
         stream.set_write_timeout(Some(CONNECT_TIMEOUT)).ok()?;
         let (socket, _) = tungstenite::client(format!("ws://{rest}/ws?clientId={}", self.id), stream).ok()?;
@@ -298,6 +297,13 @@ impl Client {
             let _ = self.post_json("/interrupt", &json!({"prompt_id": id}));
         }
     }
+}
+
+/// The first of `addrs` that accepts a connection. A name can resolve to several: `localhost` is
+/// often `::1` first, while ComfyUI listens on `127.0.0.1` by default, so each is tried in turn as
+/// the HTTP client does.
+fn connect_any(addrs: impl IntoIterator<Item = std::net::SocketAddr>) -> Option<TcpStream> {
+    addrs.into_iter().find_map(|addr| TcpStream::connect_timeout(&addr, CONNECT_TIMEOUT).ok())
 }
 
 /// `/ws`, read a little at a time.
@@ -733,6 +739,35 @@ mod tests {
         let client = Client::new(&format!("127.0.0.1:{port}")).unwrap();
         assert!(matches!(client.probe(), Err(ComfyError::Server(m)) if m.contains("Could not reach ComfyUI")));
         assert!(client.open_progress().is_none());
+    }
+
+    /// A port on `127.0.0.1` that answers one `/ws` handshake.
+    fn ws_server() -> u16 {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = listener.local_addr().unwrap().port();
+        std::thread::spawn(move || {
+            if let Some(Ok(stream)) = listener.incoming().next() {
+                let _socket = tungstenite::accept(stream);
+                std::thread::sleep(Duration::from_secs(2));
+            }
+        });
+        port
+    }
+
+    #[test]
+    fn progress_tries_each_address_until_one_answers() {
+        let closed = TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap();
+        let open = std::net::SocketAddr::from(([127, 0, 0, 1], ws_server()));
+        let stream = connect_any([closed, open]).expect("the second address answers");
+        assert_eq!(stream.peer_addr().unwrap(), open);
+        assert!(connect_any([closed]).is_none());
+    }
+
+    #[test]
+    fn progress_opens_for_a_localhost_address_on_ipv4() {
+        // `localhost` may resolve to `::1` first; the server only listens on 127.0.0.1.
+        let client = Client::new(&format!("localhost:{}", ws_server())).unwrap();
+        assert!(client.open_progress().is_some());
     }
 
     #[test]
