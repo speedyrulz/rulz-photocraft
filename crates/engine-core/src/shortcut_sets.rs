@@ -18,6 +18,8 @@ use crate::prefs::{Preferences, normalize_shortcut};
 
 /// The built-in set's name: the default bindings.
 pub const DEFAULTS_NAME: &str = "RulZ Photocraft Defaults";
+/// Upstream's name for the built-in set, which scripts and agents written for it pass.
+const UPSTREAM_DEFAULTS_NAME: &str = "PhotoCraft Defaults";
 /// Saved sets are small; the cap keeps a hostile settings file or call bounded.
 pub const MAX_SETS: usize = 64;
 /// Longest set name, in characters.
@@ -41,6 +43,12 @@ pub fn set_name(name: &str) -> Result<String, String> {
         return Err(format!("`{DEFAULTS_NAME}` is the built-in set"));
     }
     Ok(n.to_string())
+}
+
+/// Whether `name` picks the built-in set: "", its name, or upstream's name for it. This fork
+/// doesn't reserve upstream's name, so a set saved under it is still that set.
+fn names_defaults(name: &str, sets: &BTreeMap<String, ShortcutSet>) -> bool {
+    name.is_empty() || name.eq_ignore_ascii_case(DEFAULTS_NAME) || (name.eq_ignore_ascii_case(UPSTREAM_DEFAULTS_NAME) && !sets.contains_key(name))
 }
 
 /// The saved copy of the set in use: `None` for the defaults (or a set that no longer exists).
@@ -69,7 +77,7 @@ pub fn modified(p: &Preferences) -> bool {
 pub fn load(next: &mut Preferences, p: &Value) -> Result<bool, String> {
     let Some(v) = p.get("useSet") else { return Ok(false) };
     let name = v.as_str().ok_or("`useSet` is a set name")?.trim();
-    if name.is_empty() || name.eq_ignore_ascii_case(DEFAULTS_NAME) {
+    if names_defaults(name, &next.shortcut_sets) {
         ShortcutSet::default().load_into(next);
         next.shortcut_set = String::new();
     } else {
@@ -122,7 +130,7 @@ pub fn store(next: &mut Preferences, p: &Value) -> Result<bool, String> {
     }
     if let Some(v) = p.get("activeSet") {
         let name = v.as_str().ok_or("`activeSet` is a set name")?.trim();
-        if name.is_empty() || name.eq_ignore_ascii_case(DEFAULTS_NAME) {
+        if names_defaults(name, &next.shortcut_sets) {
             next.shortcut_set = String::new();
         } else if next.shortcut_sets.contains_key(name) {
             next.shortcut_set = name.to_string();
@@ -349,6 +357,22 @@ mod tests {
         }
         assert!(store(&mut p, &json!({"saveSet": "One more"})).is_err());
         assert!(store(&mut p, &json!({"saveSet": "S3"})).is_ok(), "saving over a set is fine at the cap");
+    }
+
+    #[test]
+    fn upstream_s_name_for_the_defaults_picks_them_unless_a_set_has_that_name() {
+        let mut p = prefs();
+        store(&mut p, &json!({"saveSet": "Mine"})).unwrap();
+        load(&mut p, &json!({"useSet": "PhotoCraft Defaults"})).unwrap();
+        assert_eq!(p.shortcut_set, "", "scripts written for upstream load the defaults");
+        store(&mut p, &json!({"activeSet": "Mine"})).unwrap();
+        store(&mut p, &json!({"activeSet": "photocraft defaults"})).unwrap();
+        assert_eq!(p.shortcut_set, "");
+        // A set saved under that name before keeps working.
+        store(&mut p, &json!({"saveSet": "PhotoCraft Defaults"})).unwrap();
+        store(&mut p, &json!({"activeSet": ""})).unwrap();
+        load(&mut p, &json!({"useSet": "PhotoCraft Defaults"})).unwrap();
+        assert_eq!(p.shortcut_set, "PhotoCraft Defaults");
     }
 
     #[test]
