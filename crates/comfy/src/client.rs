@@ -216,10 +216,12 @@ impl Client {
                 return Err(ComfyError::Cancelled);
             }
             match progress.as_mut().map(|p| p.next_update(id)) {
-                Some(Ok(Some(u))) => {
+                Some(Ok(Some(Heard::Update(u)))) => {
                     running = true;
                     update(u);
                 }
+                // Ask now rather than at the next scheduled poll.
+                Some(Ok(Some(Heard::Ended))) => last_poll = None,
                 Some(Ok(None)) => {}
                 // The polls below carry on without it.
                 Some(Err(())) => progress = None,
@@ -314,9 +316,9 @@ pub struct Progress {
 impl Progress {
     /// The next message about prompt `id` that arrives within a tick. `Err` when the socket has
     /// gone.
-    fn next_update(&mut self, id: &str) -> std::result::Result<Option<Update>, ()> {
+    fn next_update(&mut self, id: &str) -> std::result::Result<Option<Heard>, ()> {
         match self.socket.read() {
-            Ok(Message::Text(text)) => Ok(serde_json::from_str::<Value>(text.as_str()).ok().and_then(|m| update_of(&m, id))),
+            Ok(Message::Text(text)) => Ok(serde_json::from_str::<Value>(text.as_str()).ok().and_then(|m| heard(&m, id))),
             Ok(_) => Ok(None),
             Err(tungstenite::Error::Io(e)) if matches!(e.kind(), std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut) => Ok(None),
             Err(_) => Err(()),
@@ -324,7 +326,25 @@ impl Progress {
     }
 }
 
-/// What a `/ws` message says about prompt `id`.
+/// What a `/ws` message tells [`Client::wait`] about prompt `id`.
+#[derive(Debug, PartialEq)]
+enum Heard {
+    Update(Update),
+    /// The run is over, however it went; `/history` has the outcome.
+    Ended,
+}
+
+fn heard(message: &Value, id: &str) -> Option<Heard> {
+    if ended(message, id) { Some(Heard::Ended) } else { update_of(message, id).map(Heard::Update) }
+}
+
+/// Whether `message` says prompt `id` has finished running: `executing` with a null `node`.
+fn ended(message: &Value, id: &str) -> bool {
+    message.get("type").and_then(Value::as_str) == Some("executing")
+        && message.get("data").is_some_and(|d| d.get("prompt_id").and_then(Value::as_str) == Some(id) && d.get("node").is_some_and(Value::is_null))
+}
+
+/// What a `/ws` message says about prompt `id`'s progress.
 fn update_of(message: &Value, id: &str) -> Option<Update> {
     let data = message.get("data")?;
     if data.get("prompt_id").and_then(Value::as_str) != Some(id) {
@@ -573,6 +593,16 @@ mod tests {
         assert_eq!(update_of(&json!({"type": "executing", "data": {"node": null, "prompt_id": "a"}}), "a"), None);
         assert_eq!(update_of(&json!({"type": "status", "data": {"status": {}}}), "a"), None);
         assert_eq!(update_of(&json!(3), "a"), None);
+    }
+
+    #[test]
+    fn the_end_of_this_job_s_run_is_heard() {
+        let end = |id| json!({"type": "executing", "data": {"node": null, "prompt_id": id}});
+        assert_eq!(heard(&end("a"), "a"), Some(Heard::Ended));
+        assert_eq!(heard(&end("b"), "a"), None);
+        let running = json!({"type": "executing", "data": {"node": "124", "prompt_id": "a"}});
+        assert!(matches!(heard(&running, "a"), Some(Heard::Update(_))));
+        assert_eq!(heard(&json!({"type": "executing", "data": {"prompt_id": "a"}}), "a"), None);
     }
 
     #[test]
