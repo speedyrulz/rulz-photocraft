@@ -45,7 +45,6 @@ photocraft-ui-egui = { path = "crates/ui-egui" }
 photocraft-testkit = { path = "crates/testkit" }
 photocraft-tablet = { path = "crates/tablet" }
 photocraft-ipp = { path = "crates/ipp" }
-photocraft-comfy = { path = "crates/comfy" }
 
 # external
 # ICC colour management: the shared crate (replaces crates/cms; craft-libs#779).

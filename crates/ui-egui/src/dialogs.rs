@@ -488,7 +488,6 @@ pub(crate) const TAKERS: &[fn(&mut PhotocraftApp, &egui::Context)] = &[
     discard_ui::take,
     open_prompt::take,
     credits::take,
-    ai_upscale_ui::take,
     crate::file_info_ui::take,
     adjust_dialog::take,
     layer_style::take,
@@ -783,7 +782,6 @@ fn carry_forward_shared(prefs: &mut Preferences, host: &Host) {
 pub mod adjust_dialog;
 pub mod adjust_editors;
 pub mod adjust_preview;
-pub mod ai_upscale_ui;
 pub mod alerts;
 #[cfg(test)]
 mod arbitrary_ruler_prefill_tests;

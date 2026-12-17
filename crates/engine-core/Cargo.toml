@@ -53,8 +53,6 @@ craft = { workspace = true, features = ["automation", "color-ui", "keymap", "pla
 
 # Release tags use the same semantic versions as Cargo.
 semver = "1"
-# The ComfyUI client behind the AI menu.
-photocraft-comfy = { workspace = true }
 # Plug-in catalog downloads are checked against their published SHA-256 (already in the tree
 # through craft-update).
 sha2 = "0.10"

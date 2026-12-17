@@ -2829,12 +2829,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "data-encoding"
-version = "2.11.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "4583a4551df46e2792f82ceeac45e850d2e2d5debba0b91f102385cda5b11f06"
-
-[[package]]
 name = "data-url"
 version = "0.3.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -6695,16 +6689,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "photocraft-comfy"
-version = "0.23.1"
-dependencies = [
- "serde_json",
- "thiserror 2.0.21",
- "tungstenite",
- "ureq",
-]
-
-[[package]]
 name = "photocraft-compose"
 version = "0.23.1"
 dependencies = [
@@ -6788,7 +6772,6 @@ dependencies = [
  "flate2",
  "photocraft-algo",
  "photocraft-color",
- "photocraft-comfy",
  "photocraft-compose",
  "photocraft-doc",
  "photocraft-format",
@@ -7121,7 +7104,6 @@ dependencies = [
  "log",
  "photocraft-algo",
  "photocraft-color",
- "photocraft-comfy",
  "photocraft-compose",
  "photocraft-doc",
  "photocraft-engine",
@@ -9567,23 +9549,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d2df906b07856748fa3f6e0ad0cbaa047052d4a7dd609e231c4f72cee8c36f31"
 
 [[package]]
-name = "tungstenite"
-version = "0.28.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "8628dcc84e5a09eb3d8423d6cb682965dea9133204e8fb3efee74c2a0c259442"
-dependencies = [
- "bytes",
- "data-encoding",
- "http",
- "httparse",
- "log",
- "rand 0.9.5",
- "sha1",
- "thiserror 2.0.21",
- "utf-8",
-]
-
-[[package]]
 name = "twox-hash"
 version = "2.1.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -9804,12 +9769,6 @@ dependencies = [
  "unicode-vo",
  "xmlwriter",
 ]
-
-[[package]]
-name = "utf-8"
-version = "0.7.6"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "09cc8ee72d2a9becf2f2febe0205bbed8fc6615b7cb429ad062dc7b7ddd036a9"
 
 [[package]]
 name = "utf16_iter"

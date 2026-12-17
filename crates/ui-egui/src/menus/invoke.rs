@@ -199,10 +199,6 @@ fn invoke_early_commands(app: &mut PhotocraftApp, ctx: &egui::Context, id: &str,
         return Some(r);
     }
 
-    // AI › AI Upscale… (without params: its dialog).
-    if let Some(r) = crate::ai_upscale_ui::menu(app, id, params) {
-        return Some(r);
-    }
     // Plugins › Browse Plugins… / Manage Plugins….
     if let Some(r) = crate::plugin_store_ui::menu(app, id) {
         return Some(r);
