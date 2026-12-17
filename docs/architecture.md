@@ -171,7 +171,7 @@ photocraft/
  L3  compose · gpu · format
  L2  ops · algo · paint · text · vector
  L1  doc
- L0  geom · cms · color · raster           psd, codecs, raw, comfy, adobe-assets (standalone, no workspace deps)
+ L0  geom · cms · color · raster           psd, codecs, raw, adobe-assets (standalone, no workspace deps)
 ```
 
 **Rules** (checked by `cargo xtask layers` in CI, which parses `cargo metadata`):

@@ -111,7 +111,6 @@ const TABLES: &[Table] = &[
     ("variables_cmds", crate::variables_cmds::specs),
     ("plugin_cmds", crate::plugin_cmds::specs),
     ("plugin_store_cmds", crate::plugin_store_cmds::specs),
-    ("ai_cmds", crate::ai_cmds::specs),
     ("group_view_cmds", crate::group_view_cmds::specs),
     ("fx_view_cmds", crate::fx_view_cmds::specs),
     ("fx_visibility_cmds", crate::fx_visibility_cmds::specs),
