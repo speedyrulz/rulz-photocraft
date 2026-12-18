@@ -189,7 +189,7 @@ fn warnings(image: &craft_raw::RawImage) -> Vec<String> {
         || image.opcodes.list1.iter().chain(&image.opcodes.list2).any(|op| !is_applied(op))
         || image.opcodes.list3.iter().any(|op| !is_applied(op) && !is_warp(op));
     if unapplied {
-        out.push("some raw correction opcodes are not applied by PhotoCraft".to_string());
+        out.push("some raw correction opcodes are not applied by RulZ Photocraft".to_string());
     }
     // Gain maps and polynomials run on the sensor samples, before any warp: one that OpcodeList3
     // places after a warp is applied out of its list order.
@@ -197,7 +197,7 @@ fn warnings(image: &craft_raw::RawImage) -> Vec<String> {
         out.push("a raw OpcodeList3 gain map or polynomial listed after the lens correction is applied before it".to_string());
     }
     if image.notices.gain_table_omitted || image.color.profile.gain_table_map.is_some() {
-        out.push("the raw camera profile's ProfileGainTableMap is not applied by PhotoCraft".to_string());
+        out.push("the raw camera profile's ProfileGainTableMap is not applied by RulZ Photocraft".to_string());
     }
     out
 }

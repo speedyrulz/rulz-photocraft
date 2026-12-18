@@ -508,7 +508,7 @@ fn raw_resolution_row(ui: &mut egui::Ui, draft: &mut SettingsDraft) {
             // The sentence of a value with a unit: the reference words this field's alert with "A value".
             let (low, high) = (env.units().number(lo, 0..=0), env.units().number(hi, 0..=0));
             let message = env.words::<TextWords>().range_value.fill(&[("low", low.as_str()), ("high", high.as_str())]);
-            ui.data_mut(|data| data.insert_temp(range_alert_id(), RangeNotice { title: "PhotoCraft".into(), message, ..Default::default() }));
+            ui.data_mut(|data| data.insert_temp(range_alert_id(), RangeNotice { title: "RulZ Photocraft".into(), message, ..Default::default() }));
         }
         let picked = Select::new(tl!("Resolution Unit"), Bind::given(unit), &units).sizing(Sizing::Content).show(ui);
         if let Some(next) = picked.events.committed() {
