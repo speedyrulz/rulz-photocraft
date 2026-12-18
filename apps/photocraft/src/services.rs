@@ -349,7 +349,7 @@ fn unreadable_file_message(path: &std::path::Path, error: &std::io::Error, flatp
     let Some(app_id) = flatpak_id.filter(|id| !id.is_empty()) else { return message };
     let folder = path.parent().filter(|p| !p.as_os_str().is_empty()).unwrap_or(path);
     format!(
-        "{message}. PhotoCraft runs as a Flatpak and can only read files in folders it has access to: open the file with File › Open, or share its folder with `flatpak override --user --filesystem={} {app_id}`, then restart PhotoCraft and paste again.",
+        "{message}. RulZ Photocraft runs as a Flatpak and can only read files in folders it has access to: open the file with File › Open, or share its folder with `flatpak override --user --filesystem={} {app_id}`, then restart RulZ Photocraft and paste again.",
         shell_literal(&flatpak_filesystem_path(&folder.display().to_string()))
     )
 }

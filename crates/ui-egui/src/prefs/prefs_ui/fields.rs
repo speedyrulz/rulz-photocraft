@@ -557,7 +557,7 @@ const TOOLS_HELP: [(&str, &str); 18] = [
     ("enableGestures", "Lets touch gestures on a touch screen or trackpad pan and zoom the document."),
     (
         "useWinTab",
-        "Reads the pen through the tablet driver's WinTab instead of Windows Ink; turn off Windows Ink in the tablet's utility first. Takes effect after PhotoCraft restarts.",
+        "Reads the pen through the tablet driver's WinTab instead of Windows Ink; turn off Windows Ink in the tablet's utility first. Takes effect after RulZ Photocraft restarts.",
     ),
     ("showTooltips", "Shows a short explanation when the pointer rests on a control."),
     ("useShiftKeyForToolSwitch", "Pressing a tool's shortcut again moves to the next tool of its group only while Shift is held."),

@@ -160,9 +160,9 @@ fn read_native(item: &AtnItem) -> std::result::Result<Option<(String, Value)>, S
     if !item.event.is(PHOTOCRAFT_COMMAND_EVENT) {
         return Ok(None);
     }
-    let descriptor = item.descriptor.as_ref().ok_or_else(|| "invalid PhotoCraft command event: missing descriptor".to_string())?;
+    let descriptor = item.descriptor.as_ref().ok_or_else(|| "invalid RulZ Photocraft command event: missing descriptor".to_string())?;
     if !descriptor.class_id.is("null") || descriptor.items.len() != 2 {
-        return Err("invalid PhotoCraft command event descriptor".into());
+        return Err("invalid RulZ Photocraft command event descriptor".into());
     }
     let mut command = None;
     let mut params_text = None;
@@ -170,19 +170,19 @@ fn read_native(item: &AtnItem) -> std::result::Result<Option<(String, Value)>, S
         match (key.as_bytes(), value) {
             (b"command", D::Text(text)) if command.is_none() => command = Some(strict_text(text)),
             (b"params", D::Text(text)) if params_text.is_none() => params_text = Some(strict_text(text)),
-            _ => return Err("invalid PhotoCraft command event fields".into()),
+            _ => return Err("invalid RulZ Photocraft command event fields".into()),
         }
     }
     let command =
-        command.flatten().filter(|command| !command.is_empty() && !command.contains('\0')).ok_or_else(|| "invalid PhotoCraft command ID".to_string())?;
-    let params_text = params_text.flatten().ok_or_else(|| "invalid PhotoCraft command parameters text".to_string())?;
-    let params: Value = serde_json::from_str(&params_text).map_err(|_| "invalid PhotoCraft command parameters JSON".to_string())?;
+        command.flatten().filter(|command| !command.is_empty() && !command.contains('\0')).ok_or_else(|| "invalid RulZ Photocraft command ID".to_string())?;
+    let params_text = params_text.flatten().ok_or_else(|| "invalid RulZ Photocraft command parameters text".to_string())?;
+    let params: Value = serde_json::from_str(&params_text).map_err(|_| "invalid RulZ Photocraft command parameters JSON".to_string())?;
     if !params.is_object()
         || !within_depth(&params, MAX_NATIVE_PARAMS_DEPTH)
         || !portable_command(&command, Some(&params))
         || !portable_native_contents(&command, &params)
     {
-        return Err("PhotoCraft command event is not permitted in a portable Actions file".into());
+        return Err("RulZ Photocraft command event is not permitted in a portable Actions file".into());
     }
     Ok(Some((command, params)))
 }
@@ -657,7 +657,7 @@ pub fn export(
                             "native action command `{id}` is not permitted in a portable Actions file; pass \"skipUnsupported\": true to leave it out"
                         ));
                     }
-                    vec![native_item(id, params).ok_or_else(|| format!("step {} of `{}` cannot be stored as a PhotoCraft library event", i + 1, a.name))?]
+                    vec![native_item(id, params).ok_or_else(|| format!("step {} of `{}` cannot be stored as a RulZ Photocraft library event", i + 1, a.name))?]
                 }
             };
             if let Some(error) = items.iter().find_map(|item| read_native(item).err()) {

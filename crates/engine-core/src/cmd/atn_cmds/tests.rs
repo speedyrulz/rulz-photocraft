@@ -268,7 +268,7 @@ fn a_kept_photoshop_step_cannot_wrap_invalid_photocraft_event_metadata() {
         )],
     );
     let error = export("S", &[&action], &[], false).unwrap_err();
-    assert!(error.contains("invalid PhotoCraft command parameters JSON"), "{error}");
+    assert!(error.contains("invalid RulZ Photocraft command parameters JSON"), "{error}");
     let (_, skipped) = export("S", &[&action], &[], true).unwrap();
     assert_eq!(skipped, [Skipped { action: "A".into(), step: 0, id: PHOTOSHOP_STEP.into() }]);
 }
