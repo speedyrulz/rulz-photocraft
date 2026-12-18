@@ -425,8 +425,8 @@ fn deprecated_collections_say_so_on_every_listing() {
 #[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn the_catalog_on_disk_is_the_one_compiled_in() {
-    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/cmd/plugin_store_cmds/catalog.json");
-    let text = std::fs::read_to_string(&path).unwrap();
-    let raw: Catalog = serde_json::from_str(&text).unwrap();
-    assert_eq!(raw.plugins.as_slice(), bundled(), "every listing in {} is offered, unchanged", path.display());
+    // Embedded rather than read at run time: CI runs tests from an archive, away from the source tree.
+    let text = include_str!("catalog.json");
+    let raw: Catalog = serde_json::from_str(text).unwrap();
+    assert_eq!(raw.plugins.as_slice(), bundled(), "every listing in catalog.json is offered, unchanged");
 }

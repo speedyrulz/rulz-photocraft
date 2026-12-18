@@ -148,7 +148,7 @@ fn manage_shows_only_installed_and_without_a_transport_install_is_off() {
 
 #[test]
 fn an_outdated_plug_in_offers_update_and_uninstall() {
-    let bytes = std::fs::read(concat!(env!("CARGO_MANIFEST_DIR"), "/../plugins/tests/fixtures/invert.wasm")).unwrap();
+    let bytes = include_bytes!("../../../plugins/tests/fixtures/invert.wasm").to_vec();
     let plugin = photocraft_plugins::registry::install_bytes(&bytes).unwrap();
     let mut listing = entry(plugin.id(), "Invert Test");
     listing.version = "999.0.0".into();
@@ -162,7 +162,7 @@ fn an_outdated_plug_in_offers_update_and_uninstall() {
 
 #[test]
 fn a_newer_install_is_not_offered_the_older_listing() {
-    let bytes = std::fs::read(concat!(env!("CARGO_MANIFEST_DIR"), "/../plugins/tests/fixtures/invert.wasm")).unwrap();
+    let bytes = include_bytes!("../../../plugins/tests/fixtures/invert.wasm").to_vec();
     let plugin = photocraft_plugins::registry::install_bytes(&bytes).unwrap();
     let mut listing = entry(plugin.id(), "Invert Test");
     listing.version = "0.0.0-alpha".into();
