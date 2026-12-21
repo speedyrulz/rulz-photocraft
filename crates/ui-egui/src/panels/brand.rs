@@ -38,7 +38,7 @@ fn decode() -> egui::ColorImage {
 
 /// The brand mark as a decorative picture: the empty label keeps a screen reader from announcing it.
 pub(crate) fn mark() -> Picture<'static> {
-    Picture::new("", KEY, &decode)
+    Picture::new("", KEY, decode)
 }
 
 /// The "R" in the variant for a dark or a light theme.
