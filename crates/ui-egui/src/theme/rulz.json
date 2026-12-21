@@ -18,8 +18,8 @@
   },
   "shape": null,
   "light": {
+    "accent.indicator": "#ed000d",
     "accent.soft": "#fde6e7",
-    "accent.solid": "#ed000d",
     "accent.text": "#c8000b",
     "caption.close_hover": "#ed000d",
     "caption.close_text": "#ffffff",
@@ -45,11 +45,11 @@
     "text.faint": "#5f6068",
     "text.muted": "#2a2a30",
     "text.normal": "#111114",
-    "text.on_accent": "#ffffff"
+    "text.on_accent_indicator": "#ffffff"
   },
   "dark": {
+    "accent.indicator": "#ed000d",
     "accent.soft": "#3a0c10",
-    "accent.solid": "#ed000d",
     "accent.text": "#ff6b72",
     "caption.close_hover": "#ed000d",
     "caption.close_text": "#ffffff",
@@ -61,8 +61,8 @@
     "state.hover": "#1c1c21",
     "state.pressed": "#34343b",
     "state.selected": "#3a0c10",
-    "status.bad.fg": "#ff5a5f",
-    "status.warn.fg": "#fbbf24",
+    "status.bad.text": "#ff5a5f",
+    "status.warn.text": "#fbbf24",
     "surface.background": "#0c0c0e",
     "surface.canvas": "#050505",
     "surface.panel": "#141417",
@@ -70,6 +70,6 @@
     "text.faint": "#a3a3ab",
     "text.muted": "#d4d4d8",
     "text.normal": "#f2f2f3",
-    "text.on_accent": "#ffffff"
+    "text.on_accent_indicator": "#ffffff"
   }
 }
