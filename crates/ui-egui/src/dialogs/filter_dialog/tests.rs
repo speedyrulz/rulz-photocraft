@@ -678,6 +678,59 @@ fn new_filters_have_dialogs_or_run_directly() {
     }
 }
 
+/// #26503: the Render menu's Clouds and Difference Clouds render at once, with no dialog, and draw a new
+/// pattern on every run, as in the reference application. An explicit seed still repeats a result.
+#[test]
+fn clouds_menu_items_render_at_once_with_a_new_pattern_each_time() {
+    let pixels = |app: &PhotocraftApp| {
+        let st = app.session.active().unwrap();
+        photocraft_compose::flatten(&st.doc).px.clone()
+    };
+    for command in ["filter.render.clouds", "filter.render.differenceClouds"] {
+        let mut app = new_app();
+        app.background_jobs = false;
+        app.run("file.new", json!({"width": 32, "height": 32})).unwrap();
+        let ctx = egui::Context::default();
+        let reply = crate::menus::invoke(&mut app, &ctx, command, json!({})).unwrap();
+        assert!(reply.get("dialog").is_none(), "{command}: opened a dialog: {reply}");
+        assert_eq!(app.session.journal.last().map(|(ran, _)| ran.as_str()), Some(command), "{command}: ran at once");
+        let first = pixels(&app);
+        app.run(command, json!({})).unwrap();
+        assert_ne!(first, pixels(&app), "{command}: the second run draws new clouds");
+        // The same explicit seed on the same pixels repeats the result.
+        let mut a = new_app();
+        let mut b = new_app();
+        for app in [&mut a, &mut b] {
+            app.background_jobs = false;
+            app.run("file.new", json!({"width": 32, "height": 32})).unwrap();
+            app.run(command, json!({"seed": 5})).unwrap();
+        }
+        assert_eq!(pixels(&a), pixels(&b), "{command}: an explicit seed repeats");
+    }
+}
+
+/// #26503: only the menu item runs at once. Double-clicking a Clouds smart filter still opens its seed editor.
+#[test]
+fn clouds_smart_filters_still_open_their_seed_editor() {
+    for command in ["filter.render.clouds", "filter.render.differenceClouds"] {
+        let mut app = new_app();
+        app.background_jobs = false;
+        app.run("file.new", json!({"width": 16, "height": 16})).unwrap();
+        app.run("layer.new.layer", json!({})).unwrap();
+        app.run("edit.fill", json!({"color": "#bf8040"})).unwrap();
+        app.run("layer.smartObjects.convertToSmartObject", json!({})).unwrap();
+        app.run(command, json!({"seed": 5})).unwrap();
+        let layer = app.session.active().unwrap().active_layer.unwrap();
+        let photocraft_doc::LayerContent::Smart(sm) = app.session.active().unwrap().doc.layer(layer).unwrap().content.clone() else {
+            panic!("{command}: not a smart object")
+        };
+        assert_eq!(sm.smart_filters.last().map(|f| f.command.as_str()), Some(command), "{command}: added a smart filter");
+        let ctx = app.ctx().clone();
+        crate::smart_ui::open_editor(&mut app, &ctx, layer.0, &sm, sm.smart_filters.len() - 1);
+        assert!(app.framework.dialogs.stack().ids().next().is_some(), "{command}: the smart filter's seed editor opens");
+    }
+}
+
 #[test]
 fn unsharp_mask_keeps_the_typed_fractional_radius_through_apply() {
     use egui::accesskit::Role;
@@ -825,6 +878,27 @@ fn match_color_source_layer_picker_keeps_references_with_the_source() {
     let reopened = open(&mut app, "image.adjustments.matchColor").unwrap();
     assert_eq!(fields_of(&app, reopened).text("source"), Some("-1"));
     assert!(field_json(&app, reopened, "sourceLayer").is_null(), "source references are never remembered");
+}
+
+/// CodeRabbit on #26601: Ignore Selection when Applying Adjustment follows the target's selection while the dialog is
+/// open, not only the selection it opened with.
+#[test]
+fn match_color_ignore_selection_follows_the_target_selection_while_open() {
+    use photocraft_doc::{Color, ColorMode, SampleType, Size};
+
+    let source = Document::with_background("reference", Size::new(16, 16), ColorMode::Rgb, SampleType::U8, Color::WHITE);
+    let mut session = photocraft_engine::Session::new();
+    session.add_document(source, None);
+    session.execute("file.new", json!({"width": 16, "height": 16})).unwrap();
+    let mut app = PhotocraftApp::new(session, Default::default());
+    let id = open(&mut app, "image.adjustments.matchColor").unwrap();
+    assert!(try_set(&mut app, id, "ignoreSelection", json!(true)).is_err(), "greyed with no selection on the target");
+    app.run("select.rect", json!({"x": 0, "y": 0, "width": 4, "height": 4})).unwrap();
+    passes(&mut app, 2);
+    assert!(try_set(&mut app, id, "ignoreSelection", json!(true)).is_ok(), "a selection made while open enables it");
+    app.run("select.deselect", json!({})).unwrap();
+    passes(&mut app, 2);
+    assert!(try_set(&mut app, id, "ignoreSelection", json!(true)).is_err(), "a selection removed while open greys it again");
 }
 
 /// Send an actual control-protocol request and require its synchronous reply.
