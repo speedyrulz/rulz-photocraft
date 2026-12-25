@@ -151,6 +151,12 @@ jobs:
             fi
           fi
 
+      # As ci.yml's `add-swap` does for the Linux build: this build of nearly every crate can use up a
+      # hosted runner's memory, and the runner then shuts down mid-build (exit 143).
+      - name: Add swap
+        if: ${{ !inputs.use_k8s }}
+        uses: storytold/craft-common-actions/actions/add-swap@main
+
       - name: Cross-compile Windows test archive
         env:
           EXCLUDE: ${{ inputs.exclude }}
