@@ -160,10 +160,11 @@ jobs:
     # Tracks @main so suite-wide CI fixes reach every app without a PR in each repository.
     uses: storytold/craft-common-actions/.github/workflows/gate.yml@main
     with:
-      os: ${{ github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && '["artcraft-k8s-main"]' || '["ubuntu-24.04"]' }}
-      # On the cluster runners sccache uses the shared cluster cache, which main runs fill for
-      # every app; PR runs on hosted runners can't reach it, so they leave it off.
-      sccache: ${{ github.ref == 'refs/heads/main' && github.event_name != 'pull_request' }}
+      # This fork has no artcraft-k8s-main runner (upstream's cluster): a job that asks for one waits
+      # 24 h and is cancelled. So every job here runs on hosted runners, on main too.
+      os: '["ubuntu-24.04"]'
+      # Off on hosted runners: without the cluster cache it would fill the 10 GB Actions cache.
+      sccache: false
       # egui/winit/rfd.
       packages: >-
         libxkbcommon-dev libwayland-dev libx11-dev libxrandr-dev libxi-dev libgl1-mesa-dev
@@ -191,8 +192,8 @@ jobs:
       # one and lose the other, and no main run finished with every job green.
       main-ci-interval-minutes: 0
       # A build of nearly every crate can use up a hosted runner's memory, and the runner then shuts
-      # down mid-build (exit 143). Not on the cluster runners, whose containers can't add swap.
-      add-swap: ${{ !(github.ref == 'refs/heads/main' && github.event_name != 'pull_request') }}
+      # down mid-build (exit 143).
+      add-swap: true
       cache-workspace-crates: true
       # These three depend on nearly the whole workspace, so nearly every change rebuilds their
       # test executables anyway: of 192 merged PRs that touched Rust code, at most 1 could have
@@ -321,7 +322,7 @@ jobs:
     timeout-minutes: 60
     name: test (without heif)
     # The gate's runner: its cache entry is keyed on the OS.
-    runs-on: ${{ github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && 'artcraft-k8s-main' || 'ubuntu-24.04' }}
+    runs-on: ubuntu-24.04
     env:
       # The gate sets these; rust-cache hashes CARGO_* and RUST* variables into its key.
       CARGO_INCREMENTAL: 0
@@ -381,7 +382,7 @@ jobs:
     needs: [platforms, turn]
     # Drafts run the web build only on `full-ci` (see the header comment).
     if: ${{ !cancelled() && needs.turn.result != 'cancelled' && needs.turn.outputs.run != 'false' && needs.platforms.outputs.web == 'true' && (github.event.pull_request.draft != true || contains(github.event.pull_request.labels.*.name, 'full-ci')) }}
-    runs-on: ${{ github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && 'artcraft-k8s-main' || 'ubuntu-latest' }}
+    runs-on: ubuntu-latest
     env:
       # Match release.yml so PR results reflect what would actually ship.
       TRUNK_VERSION: 0.21.14
@@ -448,7 +449,7 @@ jobs:
     name: fuzz (${{ matrix.target.crate }}/${{ matrix.target.name }})
     # Placeholder: manual trigger only until a nightly schedule is enabled.
     if: github.event_name == 'workflow_dispatch' && inputs.fuzz
-    runs-on: ${{ github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && 'artcraft-k8s-main' || 'ubuntu-latest' }}
+    runs-on: ubuntu-latest
     env:
       # cargo-fuzz needs nightly; the checkout's rust-toolchain.toml would pick the pinned release.
       RUSTUP_TOOLCHAIN: nightly
@@ -505,7 +506,7 @@ jobs:
 
   color-range-performance:
     if: inputs.color_range == true
-    runs-on: ${{ github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && 'artcraft-k8s-main' || 'ubuntu-latest' }}
+    runs-on: ubuntu-latest
     timeout-minutes: 45
     env:
       RAYON_NUM_THREADS: "4"
@@ -542,7 +543,7 @@ jobs:
 
   selection-morphology:
     if: inputs.selection_morphology == true
-    runs-on: ${{ github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && 'artcraft-k8s-main' || 'ubuntu-latest' }}
+    runs-on: ubuntu-latest
     timeout-minutes: 45
     env:
       RAYON_NUM_THREADS: "4"
@@ -621,7 +622,7 @@ jobs:
 
   selection-combining:
     if: inputs.selection_combining == true
-    runs-on: ${{ github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && 'artcraft-k8s-main' || 'ubuntu-latest' }}
+    runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
       RAYON_NUM_THREADS: "4"
@@ -652,7 +653,7 @@ jobs:
 
   brush-tip:
     if: inputs.brush_tip == true
-    runs-on: ${{ github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && 'artcraft-k8s-main' || 'ubuntu-24.04' }}
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
     env:
       RAYON_NUM_THREADS: "4"
@@ -700,7 +701,7 @@ jobs:
           path: brush-tip.txt
   dry-mixer:
     if: inputs.dry_mixer == true
-    runs-on: ${{ github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && 'artcraft-k8s-main' || 'ubuntu-latest' }}
+    runs-on: ubuntu-latest
     timeout-minutes: 90
     env:
       RAYON_NUM_THREADS: "4"
