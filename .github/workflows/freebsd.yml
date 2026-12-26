@@ -5,13 +5,10 @@
 # uploaded and no secrets are used.
 name: FreeBSD
 
-# The VM build takes one to several hours, so it runs nightly on main rather than on every push
-# or dependency change: a drifted dependency still shows up within a day. PRs that change the
-# FreeBSD packaging itself still run it.
-# Nightly and on demand only: FreeBSD never runs on pull requests or pushes and never blocks a release.
+# On demand only in this fork (Actions > FreeBSD > Run workflow), where upstream runs it nightly:
+# the fork releases for Windows only, and the VM build takes hours and runs out of memory compiling
+# ui-egui's tests. It never runs on pull requests or pushes and never blocks a release.
 on:
-  schedule:
-    - cron: "17 2 * * *"
   workflow_dispatch:
 
 concurrency:
