@@ -1,6 +1,6 @@
 # AI Fill and AI Expand: implementation plan
 
-> **Status:** proposed 2026-12-26, nothing built yet · **Scope:** this fork (RulZ Photocraft)
+> **Status:** proposed 2026-12-26, only the step 0 test kit exists · **Scope:** this fork (RulZ Photocraft)
 
 Inpainting (**AI Fill**, a prompt on a selection) and outpainting (**AI Expand**, growing the canvas
 from the Crop tool), run on the user's own computer. The first model is Qwen Image 2.1 Turbo. The
@@ -215,13 +215,18 @@ Each step from 1 on is its own PR.
 
 Needs the user's permission for the GPU, the downloads (about 12 GB) and accepting the licence.
 
-**Prepare**
+**Prepare** (done): the kit is in
+[`scripts/ai-fill-kit`](https://github.com/speedyrulz/rulz-photocraft/tree/main/scripts/ai-fill-kit);
+its README has the commands.
 
-- Choose the exact engine release. The source was read at `bebb0a4`; the newest release seen,
-  `master-1307-0a45f1e`, is 29 commits older. Recheck the behaviour above in the chosen release.
-- List every file with its revision and SHA-256.
-- Write a small test tool that frames, marks, pastes back and matches colour. This code later moves
-  into the app. Save the exact launch flags and requests with the results.
+- The engine is pinned to `master-1307-0a45f1e`, and every file by revision and SHA-256. In that
+  release's source: a reference already at the output size, in multiples of 32, is not resized, so
+  results line up for paste-back.
+- The LoRA is applied with `--lora-apply-mode forward`, which logs the tensor count for every
+  generation. A run without equal counts is marked invalid.
+- The framing, marking, paste-back and colour code is in `imaging.py`, to be ported to Rust later.
+- 54 cases on 14 photos. The first round uses one seed for every strategy; the best ones then get 3
+  seeds. Larger sizes run on 2 cases per group.
 
 **Run** at 1, 1.5 and 2 megapixels, 3 seeds each, with at least 8 pictures per group: remove, add,
 replace, extend one side, extend all sides, including a thin strip and a very large extension. Cover

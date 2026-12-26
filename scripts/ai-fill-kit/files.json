@@ -1,0 +1,103 @@
+{
+  "files": [
+    {
+      "id": "engine",
+      "set": "core",
+      "what": "Engine for Windows with CUDA",
+      "url": "https://github.com/leejet/stable-diffusion.cpp/releases/download/master-1307-0a45f1e/sd-master-0a45f1e-bin-win-cuda12-x64.zip",
+      "path": "engine-zips/sd-master-0a45f1e-bin-win-cuda12-x64.zip",
+      "size": null,
+      "sha256": "b5af0f0f6ef5e758646ff217bada1ac2a922890c9ffab1871120efcd1a9f51c7",
+      "licence": "MIT",
+      "revision": "master-1307-0a45f1e"
+    },
+    {
+      "id": "engine-cuda-runtime",
+      "set": "core",
+      "what": "CUDA runtime for the engine",
+      "url": "https://github.com/leejet/stable-diffusion.cpp/releases/download/master-1307-0a45f1e/cudart-sd-bin-win-cu12-x64.zip",
+      "path": "engine-zips/cudart-sd-bin-win-cu12-x64.zip",
+      "size": null,
+      "sha256": "fe20366827d357c00797eebb58244dddab7fd9a348d70090c3871004c320f38d",
+      "licence": "NVIDIA CUDA Toolkit EULA",
+      "revision": "master-1307-0a45f1e"
+    },
+    {
+      "id": "model",
+      "set": "core",
+      "what": "Turbo model, Q4_K_M",
+      "url": "https://huggingface.co/unsloth/Qwen-Image-2.1-Turbo-GGUF/resolve/bd53e520a64472adaff780da0b2f2d7eb1605e30/qwen-image-2.1-turbo-Q4_K_M.gguf",
+      "path": "models/qwen-image-2.1-turbo-Q4_K_M.gguf",
+      "size": 4199565120,
+      "sha256": "8940e8b522af886e0c0f5afddf720e82dd223cb9a43580b5f61c4d740452ac20",
+      "licence": "Qwen Research License (research or evaluation only)",
+      "revision": "bd53e520a64472adaff780da0b2f2d7eb1605e30"
+    },
+    {
+      "id": "text-encoder",
+      "set": "core",
+      "what": "Text encoder, 4-bit",
+      "url": "https://huggingface.co/unsloth/Qwen3-VL-8B-Instruct-GGUF/resolve/b93a7ee713758252c555be4210c00540df954dc2/Qwen3-VL-8B-Instruct-UD-Q4_K_XL.gguf",
+      "path": "models/Qwen3-VL-8B-Instruct-UD-Q4_K_XL.gguf",
+      "size": 5148699488,
+      "sha256": "e3d1a6e87c5cb31e054f2c3bc0dd82ffde052f613de5eef3665b7bd33c9b703e",
+      "licence": "Apache-2.0",
+      "revision": "b93a7ee713758252c555be4210c00540df954dc2"
+    },
+    {
+      "id": "vision",
+      "set": "core",
+      "what": "Vision part of the text encoder",
+      "url": "https://huggingface.co/unsloth/Qwen3-VL-8B-Instruct-GGUF/resolve/b93a7ee713758252c555be4210c00540df954dc2/mmproj-F16.gguf",
+      "path": "models/mmproj-F16.gguf",
+      "size": 1159030336,
+      "sha256": "d406d03ebabefdef86a2c86bf0c1b65f9e046f7a81c218f25de4931b46a07fc4",
+      "licence": "Apache-2.0",
+      "revision": "b93a7ee713758252c555be4210c00540df954dc2"
+    },
+    {
+      "id": "vae",
+      "set": "core",
+      "what": "VAE",
+      "url": "https://huggingface.co/Comfy-Org/Qwen-Image-2.1/resolve/aacf31a6d48e707f352ecba714cee0680da3479b/vae/qwen_image_2.1_vae_bf16.safetensors",
+      "path": "models/qwen_image_2.1_vae_bf16.safetensors",
+      "size": 675509688,
+      "sha256": "bb21f7473051e1ac368515dd3f2e15cd44d7a11748ee8823e1ddca3e4876b7c9",
+      "licence": "Qwen Research License (research or evaluation only)",
+      "revision": "aacf31a6d48e707f352ecba714cee0680da3479b"
+    },
+    {
+      "id": "lora-outpaint",
+      "set": "core",
+      "what": "Outpaint LoRA for Turbo",
+      "url": "https://huggingface.co/PrunaAI/P-Q-Image-2.1-Outpaint/resolve/e292b13ea282a014378690341719b143bbc6ec9c/p_q_image_2.1_outpaint_turbo_v0.2.safetensors",
+      "path": "loras/p_q_image_2.1_outpaint_turbo_v0.2.safetensors",
+      "size": 167833192,
+      "sha256": "fc91b1d68ee314edceeac5309cde0a0b7add16003acfa4fe9fe30e4b077595b3",
+      "licence": "Qwen Research License (research or evaluation only)",
+      "revision": "e292b13ea282a014378690341719b143bbc6ec9c"
+    },
+    {
+      "id": "lora-remove",
+      "set": "extra",
+      "what": "Object-removal LoRA, made for a different 8-step model, not Turbo",
+      "url": "https://huggingface.co/PrunaAI/P-Q-Image-2.1-Remove-Object/resolve/7394b745965c014f0e4c8d613992f6e2d8591523/p_q_image_2.1_remove_object_8_steps_v0.1.safetensors",
+      "path": "loras/p_q_image_2.1_remove_object_8_steps_v0.1.safetensors",
+      "size": 167833192,
+      "sha256": "a35065186cc7a731e13191ae25428c6b9a27d60a097e90159458614cf70f464a",
+      "licence": "Qwen Research License (research or evaluation only)",
+      "revision": "7394b745965c014f0e4c8d613992f6e2d8591523"
+    },
+    {
+      "id": "vae-texture-fix",
+      "set": "extra",
+      "what": "Texture-fix VAE",
+      "url": "https://huggingface.co/madebyollin/texture-fix-vae-for-qwen-image-2.1/resolve/9a10df811f183323e4e94d255c18add1924ce340/texture_fix_vae_for_qwen_image_2.1_bf16.safetensors",
+      "path": "models/texture_fix_vae_for_qwen_image_2.1_bf16.safetensors",
+      "size": 675509688,
+      "sha256": "36f56608b02077a50a08ea3dbcdb88351298ceba49948f41f9f87186378e6908",
+      "licence": "Qwen Research License (research or evaluation only)",
+      "revision": "9a10df811f183323e4e94d255c18add1924ce340"
+    }
+  ]
+}
