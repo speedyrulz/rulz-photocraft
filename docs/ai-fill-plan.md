@@ -243,7 +243,7 @@ skin, foliage, sky and text.
 - Measure dedicated VRAM, RAM, first-run and later times on the real card, with a large document open
   in the app. Windows can quietly use system RAM when VRAM runs out, so "no error" is not enough.
 
-**Go on if** (proposed limits, for the user to confirm):
+**Go on if** (limits confirmed by the user, 2026-12-26):
 
 | | Limit |
 | --- | --- |
